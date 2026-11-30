@@ -1,0 +1,34 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Zaslon",
+  "classifications": [ "WPF", "Desktop" ],
+  "identity": "Zas.WpfTemplate",
+  "name": "Zas WPF App",
+  "description": "ZasDesignSystem の見た目と殻（メニューバー・ドッキング・独立ウィンドウ・確認ダイアログ・表示の設定）を備えた WPF アプリ",
+  "shortName": "zaswpf",
+  "tags": {
+    "language": "C#",
+    "type": "solution"
+  },
+  "sourceName": "ZasWpfTemplate",
+  "preferNameDirectory": true,
+  "guids": [
+    "7A1B4C31-9D2E-4F58-9A61-2B0C6E7D5A10",
+    "29D76701-3EE9-48E2-8D4B-05116D72138C"
+  ],
+  "sources": [
+    {
+      "exclude": [
+        ".git/**",
+        ".vs/**",
+        ".claude/**",
+        ".template.config/**",
+        "**/bin/**",
+        "**/obj/**",
+        "**/*.user",
+        "**/*.filelist",
+        "**/*.lock.json"
+      ]
+    }
+  ]
+}
