@@ -417,8 +417,9 @@ public class AppMediatorTests
 
         var (probe, _) = AddProbe(h);
         var window = h.M.BuildWindowMenu();
-        Assert.Equal(new object?[] { h.Open<HomeViewModel>(), probe }, window.Select(i => i.Payload));
-        Assert.Equal(new[] { '1', '2' }, window.Select(i => i.AccessKey));
+        Assert.Equal(h.State.Layout.Overlays, window.Select(i => i.Payload));
+        Assert.Contains(probe, window.Select(i => i.Payload));
+        Assert.Equal(Enumerable.Range(0, window.Count).Select(i => (char)('1' + i)), window.Select(i => i.AccessKey));
         Assert.All(window, i => Assert.True(i.IsEnabled));
 
         h.Send(IntentKind.UnhandledExceptionRaised, new InvalidOperationException("x"));

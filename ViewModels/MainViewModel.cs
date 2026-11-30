@@ -62,6 +62,12 @@ public sealed class MainViewModel : ViewModelBase
         internal set => Set(ref _modal, value);
     }
 
+    // ---- ボタンの有効・無効（ShellPresenter が Mediator の裁定を写す）----------------
+
+    private bool _canShowMemo;
+
+    public bool CanShowMemo { get => _canShowMemo; internal set => Set(ref _canShowMemo, value); }
+
     // ---- ヘッダの階層メニュー（ShellPresenter が Mediator の組んだ項目を写す）----------
 
     private IReadOnlyList<MenuActionSpec> _fileMenuItems = Array.Empty<MenuActionSpec>();

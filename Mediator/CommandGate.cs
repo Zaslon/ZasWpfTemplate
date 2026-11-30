@@ -13,7 +13,7 @@ public static class CommandGate
         return command switch
         {
             // 画面と設定は開いていても押せる（押し直すとその窓が前に出る）。
-            AppCommand.ShowHome => true,
+            AppCommand.ShowHome or AppCommand.ShowMemo => true,
             AppCommand.ShowSettings or AppCommand.ShowDisplaySettings or AppCommand.ShowAbout => true,
             _ => false,
         };

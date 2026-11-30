@@ -91,6 +91,7 @@ public static class Strings
     public static string App_UnsavedCloseMessage => Get();
     public static string App_ExitWithoutSaving => Get();
     public static string App_Name => Get();
+    public static string App_UnsavedTabMessage => Get();
     public static string App_CloseWithoutSaving => Get();
 
     public static string Common_Cancel => Get();
@@ -122,6 +123,10 @@ public static class Strings
     public static string Home_Title => Get();
     public static string Home_EmptyTitle => Get();
     public static string Home_EmptyHint => Get();
+
+    public static string Memo_Title => Get();
+    public static string Memo_ButtonTooltip => Get();
+    public static string Memo_Placeholder => Get();
 
     public static string Dock_EmptyHint => Get();
     public static string Dock_CloseAreaButton => Get();

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using ZasWpfTemplate.Mediator;
 using ZasWpfTemplate.Root;
 using ZasWpfTemplate.Services;
 using ZasWpfTemplate.ViewModels;
@@ -96,6 +97,19 @@ public class ViewSmokeTests
     public void HomePanel_BuildsAndLaysOut() => AppThread.Run(() =>
     {
         Build(() => new HomePanel { DataContext = new HomeViewModel() }, 360, 400);
+    });
+
+    [Fact]
+    public void ChoiceOverlay_BuildsAndLaysOut() => AppThread.Run(() =>
+    {
+        var spec = new ConfirmSpec("title", "message", new[] { new ConfirmChoice("danger", true), new ConfirmChoice("keep", false) });
+        Build(() => new ChoiceOverlay { DataContext = new ChoiceViewModel(spec) }, 800, 600);
+    });
+
+    [Fact]
+    public void MemoPanel_BuildsAndLaysOut() => AppThread.Run(() =>
+    {
+        Build(() => new MemoPanel { DataContext = new MemoViewModel() }, 360, 400);
     });
 
     [Fact]

@@ -4,7 +4,7 @@ using ZasWpfTemplate.ViewModels;
 namespace ZasWpfTemplate.Presenters;
 
 /// <summary>
-/// 本体の窓の描画パラメータ（ヘッダの階層メニュー、確認ダイアログの層）を Mediator の裁定から写す。
+/// 本体の窓の描画パラメータ（ボタンの有効・無効、ヘッダの階層メニュー、確認ダイアログの層）を Mediator の裁定から写す。
 /// </summary>
 public sealed class ShellPresenter
 {
@@ -21,12 +21,13 @@ public sealed class ShellPresenter
     }
 
     /// <summary>
-    /// メニューの中身を出し直す。IsEnabled のバインドは WPF が自動で再評価しないので、
+    /// ボタンの有効・無効とメニューの中身を出し直す。IsEnabled のバインドは WPF が自動で再評価しないので、
     /// 状態が変わるたび（Changed）にここで出し直す必要がある。
     /// </summary>
     private void Refresh()
     {
         var m = _mediator;
+        _state.CanShowMemo = m.CanExecute(AppCommand.ShowMemo);
 
         // 中身が同じなら差し替えない。MenuButton は Items が変わると開いている一覧を畳むので、
         // 一覧を開いたこと自体で起きる裁定のたびに差し替えると、開いた瞬間に閉じてしまう。

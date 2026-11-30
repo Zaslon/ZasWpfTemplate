@@ -20,7 +20,7 @@ public enum DragPhase
 
 public enum AppCommand
 {
-    ShowHome,
+    ShowHome, ShowMemo,
     ShowSettings, ShowDisplaySettings, ShowAbout,
 }
 

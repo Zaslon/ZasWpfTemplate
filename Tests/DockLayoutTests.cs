@@ -25,12 +25,13 @@ public class DockLayoutTests
     // ---- 起動時の組み立て ------------------------------------------------------------
 
     [Fact]
-    public void NoSettings_StartsWithHomeOnly()
+    public void NoSettings_StartsWithHomeLeftAndMemoRight()
     {
         var (layout, _, _) = New();
 
-        var root = Assert.IsType<DockLeaf>(layout.Root);
-        Assert.Equal(new Dictionary<string, int> { [nameof(HomeViewModel)] = root.Id }, layout.Homes);
+        var root = Assert.IsType<DockSplit>(layout.Root);
+        Assert.Equal((DockAxis.Columns, 0.5), (root.Axis, root.Ratio));
+        Assert.Equal(new Dictionary<string, int> { [nameof(HomeViewModel)] = 1, [nameof(MemoViewModel)] = 2 }, layout.Homes);
     }
 
     [Fact]

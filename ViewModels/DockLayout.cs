@@ -581,13 +581,15 @@ public sealed class DockLayout : ViewModelBase
     private DockSplit NewSplit(DockAxis axis, DockNode first, DockNode second, double ratio)
         => new(axis, first, second, ratio) { Id = _nextSplitId++ };
 
-    /// <summary>設定が無い・壊れているときの既定。ホームだけの 1 枠。</summary>
+    /// <summary>設定が無い・壊れているときの既定。左にホーム、右にメモの 2 枠。</summary>
     private DockNode Fresh()
     {
         _homes.Clear();
         var home = NewLeaf();
+        var memo = NewLeaf();
         _homes[nameof(HomeViewModel)] = home.Id;
-        return home;
+        _homes[nameof(MemoViewModel)] = memo.Id;
+        return NewSplit(DockAxis.Columns, home, memo, 0.5);
     }
 
     private DockNode? Build(DockNodeSettings node, int depth)

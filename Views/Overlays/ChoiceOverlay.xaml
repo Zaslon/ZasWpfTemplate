@@ -63,7 +63,7 @@
                  本文には例外の内容やファイルのパスが入るので、選択してコピーできる v:SelectableText で描く
                  （ZasDesignSystem rules.md「表示した情報はコピーできるようにする」）。 -->
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <v:SelectableText Text="{Binding Message, Mode=OneWay, Converter={StaticResource PlainText}}"
+                <v:SelectableText Text="{Binding Message, Mode=OneWay}"
                                   Foreground="{StaticResource Muted}" Margin="0,8,0,0"
                                   Visibility="{Binding Message, Converter={StaticResource NullVis}}" />
             </ScrollViewer>

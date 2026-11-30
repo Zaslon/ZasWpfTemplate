@@ -371,12 +371,13 @@
                             <!-- 案内文字は 1 行。NoWrap を書かないと暗黙の TextBlock スタイル（Wrap）が効いて
                                  折り返してしまい、TextTrimming が働かない。
                                  TextBlock は上の TextBox と違って自分では寄せないので、Margin で同じだけ寄せる。
+                                 縦の寄せは入力欄の中身と揃える（複数行の欄では上寄せ）。
                                  入力欄の中身と違って必ず UI 文字列なので、入力欄側のフォント
                                  （英数字だけの欄の Consolas など）は継承させない。 -->
                             <TextBlock x:Name="ph" Grid.Column="1"
                                        v:LocalizedText.Text="{Binding Path=(v:Placeholder.Text), RelativeSource={RelativeSource TemplatedParent}}"
                                        FontFamily="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiFont}"
-                                       Margin="{TemplateBinding Padding}" VerticalAlignment="Center"
+                                       Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                        Foreground="{StaticResource Muted}"
                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                        IsHitTestVisible="False" Visibility="Collapsed" />

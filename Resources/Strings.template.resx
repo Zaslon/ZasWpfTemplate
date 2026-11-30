@@ -90,6 +90,7 @@
   <data name="App_UnsavedCloseTitle" xml:space="preserve"><value>Unsaved Changes</value></data>
   <data name="App_UnsavedCloseMessage" xml:space="preserve"><value>Changes to {0} haven't been saved.</value></data>
   <data name="App_ExitWithoutSaving" xml:space="preserve"><value>Exit Without Saving</value></data>
+  <data name="App_UnsavedTabMessage" xml:space="preserve"><value>Close {0} without saving your changes?</value></data>
   <data name="App_CloseWithoutSaving" xml:space="preserve"><value>Close Without Saving</value></data>
 
   <!-- Common -->
@@ -126,6 +127,9 @@
   <!-- Screens -->
   <data name="Home_Title" xml:space="preserve"><value>Home</value></data>
   <data name="Home_EmptyTitle" xml:space="preserve"><value>Start adding your screens here</value></data>
+  <data name="Memo_Title" xml:space="preserve"><value>Memo</value></data>
+  <data name="Memo_ButtonTooltip" xml:space="preserve"><value>Open the memo, or bring it to the front</value></data>
+  <data name="Memo_Placeholder" xml:space="preserve"><value>Nothing written here is saved to a file</value></data>
   <data name="Home_EmptyHint" xml:space="preserve"><value>See "Adding a screen" in the README</value></data>
 
   <!-- Dock -->

@@ -31,6 +31,26 @@ public sealed class HomeViewModel : OverlayViewModel
 }
 
 /// <summary>
+/// 見本のメモ。ファイルには書き出さず、書いた内容があれば未保存として扱う
+/// （閉じる・終了するときに確認が出る）。
+/// </summary>
+public sealed class MemoViewModel : OverlayViewModel
+{
+    private string _text = "";
+
+    public MemoViewModel() => Title = Strings.Memo_Title;
+
+    /// <summary>入力欄が TwoWay で書き込む。書いたことは MemoEdited で AppMediator に伝わる。</summary>
+    public string Text
+    {
+        get => _text;
+        set => Set(ref _text, value);
+    }
+
+    public bool HasChanges => Text.Length > 0;
+}
+
+/// <summary>
 /// 設定ウィンドウ（SettingsWindow）の入力欄の入れ物。タブ束にもオーバーレイ層にも入らない。
 /// 開いた時点の設定値を写し取っておき、［適用］で AppMediator がまとめて書き戻す。
 /// </summary>

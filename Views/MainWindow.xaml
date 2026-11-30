@@ -125,7 +125,11 @@
                     </StackPanel>
 
                     <WrapPanel HorizontalAlignment="Right" Orientation="Horizontal" Margin="12,0,0,0"
-                               TextElement.FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=oneline}" />
+                               TextElement.FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=oneline}">
+                        <Button v:LocalizedText.Content="{x:Static res:Strings.Memo_Title}" Style="{StaticResource ToolbarAccentButton}"
+                                r:IntentTrigger.OnClick="OpenScreenRequested" r:IntentTrigger.Payload="{x:Static med:AppCommand.ShowMemo}"
+                                IsEnabled="{Binding CanShowMemo}" ToolTip="{x:Static res:Strings.Memo_ButtonTooltip}" />
+                    </WrapPanel>
                 </DockPanel>
             </Border>
 
