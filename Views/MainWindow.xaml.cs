@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using ZasWpfTemplate.Mediator;
@@ -253,6 +254,12 @@ public partial class MainWindow : Window, IUiHost
         MaximizeRestoreButton.Content = FindResource(maximized ? "Icon_filter_none" : "Icon_crop_square");
         MaximizeRestoreButton.ToolTip = maximized ? Strings.Common_Restore : Strings.Common_Maximize;
         System.Windows.Automation.AutomationProperties.SetName(MaximizeRestoreButton, (string)MaximizeRestoreButton.ToolTip);
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        SnapLayout.Attach(HwndSource.FromHwnd(new WindowInteropHelper(this).Handle), MaximizeRestoreButton);
     }
 
     protected override void OnClosing(CancelEventArgs e)
