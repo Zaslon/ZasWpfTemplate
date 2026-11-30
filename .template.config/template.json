@@ -23,6 +23,7 @@
         ".vs/**",
         ".claude/**",
         ".template.config/**",
+        "LICENSE",
         "**/bin/**",
         "**/obj/**",
         "**/*.user",
