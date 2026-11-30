@@ -6,7 +6,6 @@
         xmlns:vm="clr-namespace:ZasWpfTemplate.ViewModels"
         xmlns:res="clr-namespace:ZasWpfTemplate.Resources"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="{Binding Title, Converter={StaticResource PlainText}, StringFormat={}ZasDict {0}}"
         Width="820" Height="760"
         MinWidth="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiScale, Converter={StaticResource ScaleMinSize}, ConverterParameter=w560}"
         MinHeight="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiScale, Converter={StaticResource ScaleMinSize}, ConverterParameter=h440}"
@@ -23,6 +22,13 @@
          ドラッグと閉じるは Header_MouseLeftButtonDown / Close_Click で自前実装する。
          設定はタブ束に混ざると誤操作しやすいので中央モーダルの見た目のまま、器だけ独立ウィンドウにしてある
          （OverlayViewModel は本来「画面内オーバーレイ」用だが、設定はストリーム配信の映り込みを気にしなくてよいため例外）。 -->
+    <Window.Title>
+        <MultiBinding StringFormat="{}{0} {1}">
+            <Binding Source="{x:Static res:Strings.App_Name}" />
+            <Binding Path="Title" />
+        </MultiBinding>
+    </Window.Title>
+
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0"
                              CornerRadius="0" UseAeroCaptionButtons="False" />
@@ -81,7 +87,7 @@
                              同ファイルのコメントを参照（新しい Strings.<コード>.resx を用意し、一覧に1行足すだけ）。 -->
                         <!-- ComboBox の一覧は別 HWND（Popup）になり OBS のウィンドウキャプチャに映らないため、
                              窓の中に一覧を描く v:DropDown を使う。DropDown は値も一覧も ContentFont で描くので、
-                             言語名（どれもその言語自身での表記）が表示中の UI フォント（Idyerin なら Heksa）で崩れない。
+                             言語名（どれもその言語自身での表記）が表示中の UI フォントに左右されない。
                              Width は文字サイズ倍率に追従させる。ConverterParameter は倍率 1 のときの幅。 -->
                         <v:DropDown ItemsSource="{Binding AvailableLanguages}" DisplayMemberPath="Name"
                                     SelectedItem="{Binding SelectedLanguage}" HorizontalAlignment="Left"
@@ -105,11 +111,6 @@
                         </v:HeadedRow>
                         <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_LanguageNote}" Style="{StaticResource Label}" Margin="0,4,0,0" />
 
-                        <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_SortOrderLabel}" Style="{StaticResource FieldLabel}" Margin="0,18,0,5" />
-                        <TextBox Text="{Binding SortOrder}" />
-
-                        <CheckBox v:LocalizedText.Content="{x:Static res:Strings.Settings_AutoSaveCheckbox}" IsChecked="{Binding AutoSave}" Margin="0,18,0,0" />
-
                         <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_WindowHeading}" Style="{StaticResource SectionHeading}" Margin="0,22,0,8" />
                         <StackPanel Orientation="Horizontal">
                             <StackPanel>
@@ -123,51 +124,6 @@
                                          Width="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=100}" />
                             </StackPanel>
                         </StackPanel>
-
-                        <TextBlock Style="{StaticResource SectionHeading}" Margin="0,22,0,8">
-                            <Span v:LocalizedText.Text="{x:Static res:Strings.Settings_HeksaHeading}" /><Span Style="{StaticResource FieldNote}" v:LocalizedText.Text="{x:Static res:Strings.Settings_HeksaAnnotation}" />
-                        </TextBlock>
-                        <CheckBox v:LocalizedText.Content="{x:Static res:Strings.Settings_HeksaEnableCheckbox}" IsChecked="{Binding HeksaEnabled}" />
-                        <TextBlock Style="{StaticResource Label}" Margin="0,2,0,0"
-                                   v:LocalizedText.Text="{x:Static res:Strings.Settings_HeksaDescription}" />
-                        <v:HeadedRow Margin="0,8,0,0" HorizontalAlignment="Left">
-                            <TextBlock x:Name="HeksaSourceHeading" v:LocalizedText.Text="{x:Static res:Strings.Settings_HeksaSourceLabel}" Style="{StaticResource RadioGroupHeading}" />
-                            <v:SquircleBorder Style="{StaticResource RadioGroupFrame}">
-                                <UniformGrid Rows="1" v:RadioGroup.IsGroup="True" AutomationProperties.LabeledBy="{Binding ElementName=HeksaSourceHeading}">
-                                    <RadioButton Style="{StaticResource RadioGroupItem}" v:LocalizedText.Content="{x:Static res:Strings.Settings_HeksaSourceFile}" r:IntentTrigger.OnClick="SettingsHeksaSourceSelected" r:IntentTrigger.Payload="File"
-                                                 IsChecked="{Binding HeksaFontSource, Mode=OneWay, Converter={StaticResource EnumMatch}, ConverterParameter=File}" />
-                                    <RadioButton Style="{StaticResource RadioGroupItem}" v:LocalizedText.Content="{x:Static res:Strings.Settings_HeksaSourceInstalled}" r:IntentTrigger.OnClick="SettingsHeksaSourceSelected" r:IntentTrigger.Payload="Installed"
-                                                 IsChecked="{Binding HeksaFontSource, Mode=OneWay, Converter={StaticResource EnumMatch}, ConverterParameter=Installed}" />
-                                </UniformGrid>
-                            </v:SquircleBorder>
-                        </v:HeadedRow>
-                        <DockPanel Margin="0,8,0,0" Visibility="{Binding IsHeksaFromFile, Converter={StaticResource BoolVis}}">
-                            <Button DockPanel.Dock="Right" v:LocalizedText.Content="{x:Static res:Strings.Settings_PickFileButton}" r:IntentTrigger.OnClick="PickHeksaFontRequested" Margin="8,0,0,0" />
-                            <TextBox Text="{Binding HeksaFontPath, UpdateSourceTrigger=PropertyChanged}" />
-                        </DockPanel>
-                        <!-- 言語と同じ理由で ComboBox ではなく v:DropDown。フォント名も ContentFont で描くので、
-                             窓の UI フォント（Idyerin 表示ならイジェール文字）では描かれない。 -->
-                        <v:DropDown ItemsSource="{Binding InstalledFontNames}" SelectedItem="{Binding HeksaFontName}" Margin="0,8,0,0"
-                                    AutomationProperties.Name="{x:Static res:Strings.Settings_HeksaSourceInstalled}"
-                                    Visibility="{Binding IsHeksaFromFile, Converter={StaticResource BoolVis}, ConverterParameter=invert}" />
-                        <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_HeksaMissingWarning}"
-                                   Foreground="{StaticResource Danger}" Margin="0,8,0,0"
-                                   FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=body}"
-                                   Visibility="{Binding IsFontMissing, Converter={StaticResource BoolVis}}" />
-                        <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_HeksaSampleLabel}" Margin="0,8,0,0"
-                                   FontFamily="{Binding PreviewFontFamily}"
-                                   FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=h2}"
-                                   Visibility="{Binding HasPreviewFont, Converter={StaticResource BoolVis}}" />
-
-                        <DockPanel Margin="0,16,0,6">
-                            <Button DockPanel.Dock="Right" v:LocalizedText.Content="{x:Static res:Strings.Settings_ResetDefaultButton}" Style="{StaticResource GhostButton}"
-                                    r:IntentTrigger.OnClick="SettingsReciprocalResetRequested" Margin="0" />
-                            <TextBlock Style="{StaticResource SectionHeading}" Margin="0" VerticalAlignment="Center">
-                                <Span v:LocalizedText.Text="{x:Static res:Strings.Settings_ReciprocalHeading}" /><Span Style="{StaticResource FieldNote}" v:LocalizedText.Text="{x:Static res:Strings.Settings_ReciprocalNote}" />
-                            </TextBlock>
-                        </DockPanel>
-                        <TextBox Text="{Binding ReciprocalText}" AcceptsReturn="True" MinHeight="140"
-                                 VerticalScrollBarVisibility="Auto" />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -207,142 +163,6 @@
                                 </UniformGrid>
                             </v:SquircleBorder>
                         </v:HeadedRow>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
-            <TabItem v:LocalizedText.Header="{x:Static res:Strings.Settings_TabDictionary}">
-                <ScrollViewer Style="{StaticResource SettingsPage}">
-                    <StackPanel>
-                        <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_NoDictionaryWarning}" Foreground="{StaticResource Muted}"
-                                   Visibility="{Binding HasDictionary, Converter={StaticResource BoolVis}, ConverterParameter=invert}" />
-                        <StackPanel Visibility="{Binding HasDictionary, Converter={StaticResource BoolVis}}">
-                            <TextBlock Style="{StaticResource FieldLabel}">
-                                <Run Text="punctuations" /><Span Style="{StaticResource FieldNote}" v:LocalizedText.Text="{x:Static res:Strings.Settings_PunctuationsNote}" />
-                            </TextBlock>
-                            <TextBox Text="{Binding Punctuations}" />
-                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,18,0,5">
-                                <Run Text="ignoredPattern" /><Span Style="{StaticResource FieldNote}" v:LocalizedText.Text="{x:Static res:Strings.Settings_IgnoredPatternNote}" />
-                            </TextBlock>
-                            <TextBox Text="{Binding IgnoredPattern}" />
-                            <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_DictDependentNote}"
-                                       Style="{StaticResource Label}" Margin="0,10,0,0" />
-                        </StackPanel>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
-            <TabItem v:LocalizedText.Header="{x:Static res:Strings.Settings_TabStreamWindow}">
-                <ScrollViewer Style="{StaticResource SettingsPage}">
-                    <StackPanel>
-                        <TextBlock Style="{StaticResource FieldLabel}">
-                            <Span v:LocalizedText.Text="{x:Static res:Strings.Settings_BackgroundColorLabel}" /><Span Style="{StaticResource FieldNote}" v:LocalizedText.Text="{x:Static res:Strings.Settings_BackgroundColorNote}" />
-                        </TextBlock>
-                        <DockPanel>
-                            <v:SquircleBorder DockPanel.Dock="Right" Width="44" Height="32" CornerRadius="6" Margin="8,0,0,0"
-                                    BorderBrush="{StaticResource Line}" BorderThickness="1"
-                                    Background="{Binding StreamBackground, Converter={StaticResource StringBrush}}" />
-                            <TextBox Text="{Binding StreamBackground, UpdateSourceTrigger=PropertyChanged}" FontFamily="Consolas" />
-                        </DockPanel>
-
-                        <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_FontScaleLabel}" Style="{StaticResource FieldLabel}" Margin="0,18,0,5" />
-                        <TextBox Text="{Binding StreamFontScale}" HorizontalAlignment="Left"
-                                 Width="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=120}" />
-
-                        <CheckBox v:LocalizedText.Content="{x:Static res:Strings.Settings_NotTopmostCheckbox}" IsChecked="{Binding StreamNotTopmost}" Margin="0,16,0,0" />
-                        <!-- ここから下は単語ウィンドウだけの項目。単語数ウィンドウには出す中身が無い。 -->
-                        <CheckBox v:LocalizedText.Content="{x:Static res:Strings.Settings_HideTranslationsCheckbox}" IsChecked="{Binding StreamHideTranslations}" />
-                        <CheckBox v:LocalizedText.Content="{x:Static res:Strings.Settings_ShowContentsCheckbox}" IsChecked="{Binding StreamShowContents}" />
-
-                        <TextBlock Style="{StaticResource Label}" Margin="0,14,0,0"
-                                   v:LocalizedText.Text="{x:Static res:Strings.Settings_StreamWindowNote}" />
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
-            <TabItem v:LocalizedText.Header="{x:Static res:Strings.Settings_TabBrowser}">
-                <ScrollViewer Style="{StaticResource SettingsPage}">
-                    <StackPanel>
-                        <CheckBox v:LocalizedText.Content="{x:Static res:Strings.Settings_BrowserOpenOnStartCheckbox}" IsChecked="{Binding BrowserVisible}" />
-
-                        <TextBlock Style="{StaticResource FieldLabel}" Margin="0,18,0,5">
-                            <Span v:LocalizedText.Text="{x:Static res:Strings.Settings_StartUrlLabel}" /><Span Style="{StaticResource FieldNote}" v:LocalizedText.Text="{x:Static res:Strings.Settings_StartUrlNote}" />
-                        </TextBlock>
-                        <TextBox Text="{Binding BrowserStartUrl, UpdateSourceTrigger=PropertyChanged}" />
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
-            <TabItem v:LocalizedText.Header="{x:Static res:Strings.Settings_TabStorage}">
-                <ScrollViewer Style="{StaticResource SettingsPage}">
-                    <StackPanel>
-                        <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_CurrentFileLabel}" Style="{StaticResource SectionHeading}" Margin="0,0,0,8" />
-                        <!-- 読み取り専用の TextBox にしてあるのは、選択してコピーできるようにするため。 -->
-                        <TextBox Text="{Binding CurrentFilePath, Mode=OneTime}" IsReadOnly="True" TextWrapping="Wrap"
-                                 Visibility="{Binding HasCurrentFile, Converter={StaticResource BoolVis}}" />
-                        <TextBlock v:LocalizedText.Text="{Binding CurrentFileMissingText}" Foreground="{StaticResource Muted}"
-                                   Visibility="{Binding HasCurrentFile, Converter={StaticResource BoolVis}, ConverterParameter=invert}" />
-                        <TextBlock Style="{StaticResource Label}" Margin="0,8,0,0"
-                                   v:LocalizedText.Text="{x:Static res:Strings.Settings_CurrentFileNote}" />
-
-                        <v:HeadedRow Margin="0,22,0,0" HorizontalAlignment="Left">
-                            <TextBlock x:Name="ModeHeading" v:LocalizedText.Text="{x:Static res:Strings.Settings_EditModeHeading}" Style="{StaticResource RadioGroupHeading}" />
-                            <v:SquircleBorder Style="{StaticResource RadioGroupFrame}">
-                                <UniformGrid Rows="1" v:RadioGroup.IsGroup="True" AutomationProperties.LabeledBy="{Binding ElementName=ModeHeading}">
-                                    <RadioButton Style="{StaticResource RadioGroupItem}" v:LocalizedText.Content="{x:Static res:Strings.Settings_ModeLocal}" r:IntentTrigger.OnClick="SettingsModeSelected" r:IntentTrigger.Payload="Local"
-                                                 IsChecked="{Binding Mode, Mode=OneWay, Converter={StaticResource EnumMatch}, ConverterParameter=Local}" />
-                                    <RadioButton Style="{StaticResource RadioGroupItem}" Content="GitHub" r:IntentTrigger.OnClick="SettingsModeSelected" r:IntentTrigger.Payload="GitHub"
-                                                 IsChecked="{Binding Mode, Mode=OneWay, Converter={StaticResource EnumMatch}, ConverterParameter=GitHub}" />
-                                </UniformGrid>
-                            </v:SquircleBorder>
-                        </v:HeadedRow>
-                        <TextBlock Style="{StaticResource Label}" Margin="0,8,0,0"
-                                   v:LocalizedText.Text="{x:Static res:Strings.Settings_GitHubModeNote}" />
-
-                        <StackPanel Visibility="{Binding IsGitHubMode, Converter={StaticResource BoolVis}}">
-                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,18,0,5">
-                                <Span v:LocalizedText.Text="{x:Static res:Strings.Settings_RepoLabel}" /><Span Style="{StaticResource FieldNote}">（owner / repo）</Span>
-                            </TextBlock>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBox Grid.Column="0" Text="{Binding GitHubOwner}" v:Placeholder.Text="owner" />
-                                <TextBlock Grid.Column="1" Text="/" VerticalAlignment="Center" Margin="6,0" />
-                                <TextBox Grid.Column="2" Text="{Binding GitHubRepo}" v:Placeholder.Text="repo" />
-                            </Grid>
-
-                            <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_BranchLabel}" Style="{StaticResource FieldLabel}" Margin="0,16,0,5" />
-                            <TextBox Text="{Binding GitHubBranch}" HorizontalAlignment="Left" v:Placeholder.Text="main"
-                                     Width="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=220}" />
-
-                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,5">
-                                <Span v:LocalizedText.Text="{x:Static res:Strings.Settings_JsonPathLabel}" /><Span Style="{StaticResource FieldNote}" v:LocalizedText.Text="{x:Static res:Strings.Settings_JsonPathNote}" />
-                            </TextBlock>
-                            <TextBox Text="{Binding GitHubJsonPath}" v:Placeholder.Text="{x:Static res:Strings.Settings_JsonPathPlaceholder}" />
-
-                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,5">
-                                <Span v:LocalizedText.Text="{x:Static res:Strings.Settings_ChangelogPathLabel}" /><Span Style="{StaticResource FieldNote}" v:LocalizedText.Text="{x:Static res:Strings.Settings_ChangelogPathNote}" />
-                            </TextBlock>
-                            <TextBox Text="{Binding GitHubChangelogPath}" v:Placeholder.Text="{x:Static res:Strings.Settings_ChangelogPathPlaceholder}" />
-
-                            <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_TokenLabel}" Style="{StaticResource FieldLabel}" Margin="0,18,0,3" />
-                            <TextBlock v:LocalizedText.Text="{Binding GitHubTokenHint}" Style="{StaticResource Label}" Margin="0,0,0,5" />
-                            <!-- PasswordBox は Password をバインドできないため TextBox で受ける。
-                                 ［適用］で保存すると設定画面ごと閉じるので、画面にトークンが残り続けることはない。
-                                 保存・削除も他の項目と同じく［適用］で反映する（同じ画面に即時反映の項目を混ぜない）。 -->
-                            <TextBox Text="{Binding GitHubTokenInput, UpdateSourceTrigger=PropertyChanged}"
-                                     v:Placeholder.Text="{x:Static res:Strings.Settings_TokenPlaceholder}" FontFamily="Consolas" />
-                            <CheckBox v:LocalizedText.Content="{x:Static res:Strings.Settings_TokenDeleteCheckbox}" IsChecked="{Binding DeleteGitHubToken}"
-                                      IsEnabled="{Binding HasGitHubToken}" Margin="0,8,0,0" />
-                            <TextBlock v:LocalizedText.Text="{Binding GitHubTokenStatus}" Foreground="{StaticResource Danger}" Margin="0,6,0,0"
-                                       Visibility="{Binding GitHubTokenStatus, Converter={StaticResource NullVis}}" />
-
-                            <TextBlock Style="{StaticResource Label}" Margin="0,16,0,0"
-                                       v:LocalizedText.Text="{x:Static res:Strings.Settings_TokenStorageNote}" />
-                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

@@ -10,7 +10,7 @@ public enum AreaCorner { TopLeft, TopRight, BottomLeft, BottomRight }
 public enum IntentKind
 {
     // ---- ポインタ（ドラッグの入口。掴んだ要素がキャプチャを持つ）----
-    AreaGripPressed, TabGripPressed, RowGripPressed, SplitGripPressed,
+    AreaGripPressed, TabGripPressed, SplitGripPressed,
     PointerMoved, PointerReleased, PointerCaptureLost,
 
     // ---- キー・ホイール ----
@@ -22,58 +22,17 @@ public enum IntentKind
     // ---- 画面を開く・前に出す ----
     OpenScreenRequested, FocusScreenRequested,
 
-    // ---- 辞書 ----
-    OpenDictionaryRequested, NewDictionaryRequested, SaveRequested, SaveAsRequested,
-    UndoRequested, RedoRequested,
-
-    // ---- 単語 ----
-    NewWordRequested, EditWordRequested, DuplicateWordRequested, DeleteWordRequested,
-    SelectWordRequested, FollowRelationRequested, WordCommitted, WordEditCancelled,
-
-    // ---- 例文 ----
-    ShowExamplesRequested, NewExampleRequested, EditExampleRequested,
-    DeleteExampleRequested, ExampleCommitted, ExampleEditCancelled,
-    ExampleOfferFetchRequested, ZpdicApiKeySaveRequested,
-
-    // ---- 検索 ----
-    QueryChanged, SearchModeChanged, SearchScopeChanged, ClearQueryRequested,
-    FocusResultListRequested, FocusQueryBoxRequested,
-
-    // ---- ブラウザ ----
-    BrowserNavigateRequested, BrowserBackRequested, BrowserForwardRequested, BrowserReloadRequested,
-
-    // ---- 更新履歴 ----
-    ChangelogExportRequested, ChangelogRelinkRequested,
-
-    // ---- 凡例 ----
-    LegendEditRequested, LegendCommitted, LegendEditCancelled,
-
-    // ---- GitHub ----
-    GitHubLoadRequested, GitHubCommitRequested, GitHubCommitConfirmed,
-
     // ---- モーダル（確認ダイアログ）----
     ConfirmChoiceSelected, ModalDismissRequested,
 
     // ---- 設定 ----
-    SettingsRequested, SettingsApplyRequested, PickHeksaFontRequested, SettingsHeksaSourceSelected,
-    SettingsModeSelected, SettingsThemeSelected, SettingsReciprocalResetRequested,
-
-    // ---- 編集フォームの行（書きかけの入れ物を触るだけ。辞書へは保存まで書かない）----
-    TranslationRowAddRequested, TranslationRowRemoveRequested,
-    ContentRowAddRequested, ContentRowRemoveRequested,
-    VariationRowAddRequested, VariationRowRemoveRequested,
-    RelationRowAddRequested, RelationRowRemoveRequested,
-    ExampleWordAddRequested, ExampleWordRemoveRequested,
+    SettingsRequested, SettingsApplyRequested, SettingsThemeSelected,
 
     // ---- ウィンドウ ----
     WindowCloseRequested, WindowBoundsChanged, WindowActivated, WindowStateChanged,
-    StreamWindowToggleRequested, CountWindowToggleRequested,
 
     // ---- AdornerDecorator に描く一覧（DropDown / MenuButton）----
     PopupLayerOpened, PopupLayerClosed,
-
-    // ---- 一覧の行メニューを開く前（項目の構成を Mediator に作らせる）----
-    RowMenuOpening,
 
     // ---- 例外 ----
     UnhandledExceptionRaised,
@@ -99,8 +58,6 @@ public sealed class IntentContext
     /// <summary>境目のつまみの移動量と、割り付け全体の実寸。</summary>
     public double? DragChange { get; set; }
     public double? DragTotal { get; set; }
-    /// <summary>一覧の行の並べ替え。落とし先の行番号は View が算出して渡す（行の実寸は View しか知らない）。</summary>
-    public int? RowIndex { get; set; }
 }
 
 public sealed class UiIntentEventArgs : RoutedEventArgs

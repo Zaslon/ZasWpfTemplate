@@ -25,13 +25,12 @@ public class DockLayoutTests
     // ---- 起動時の組み立て ------------------------------------------------------------
 
     [Fact]
-    public void NoSettings_StartsWithSearchLeftAndDetailRight()
+    public void NoSettings_StartsWithHomeOnly()
     {
         var (layout, _, _) = New();
 
-        var root = Assert.IsType<DockSplit>(layout.Root);
-        Assert.Equal((DockAxis.Columns, 0.31), (root.Axis, root.Ratio));
-        Assert.Equal(new Dictionary<string, int> { [nameof(SearchViewModel)] = 1, [nameof(WordDetailViewModel)] = 2 }, layout.Homes);
+        var root = Assert.IsType<DockLeaf>(layout.Root);
+        Assert.Equal(new Dictionary<string, int> { [nameof(HomeViewModel)] = root.Id }, layout.Homes);
     }
 
     [Fact]
@@ -62,43 +61,51 @@ public class DockLayoutTests
     [Fact]
     public void Floats_AreRestoredWithUndecidedPositionAsNaN()
     {
-        var (layout, _, _) = New(null, new DockFloatSettings { Width = 300, Height = 200, Node = Leaf(7, nameof(IpaToolViewModel)) },
+        var (layout, _, _) = New(null, new DockFloatSettings { Width = 300, Height = 200, Node = Leaf(7, nameof(ProbeB)) },
             new DockFloatSettings { Node = null });
 
         var host = Assert.Single(layout.Floats);
         Assert.True(double.IsNaN(host.Bounds.X));
         Assert.Equal(300, host.Bounds.Width);
-        Assert.Equal(7, layout.Homes[nameof(IpaToolViewModel)]);
+        Assert.Equal(7, layout.Homes[nameof(ProbeB)]);
     }
 
     // ---- 開く・閉じる ------------------------------------------------------------------
 
     [Fact]
-    public void Add_UsesRememberedLeaf_ThenNewWindowForTools_ThenMain()
+    public void Add_UsesRememberedLeaf_ThenMain()
     {
-        var (layout, _, _) = New(Split(Leaf(1, nameof(StatsViewModel)), Leaf(2)));
-        var stats = new StatsViewModel(null);
-        var ipa = new IpaToolViewModel();
-        var legend = new LegendViewModel("", false);
+        var (layout, _, _) = New(Split(Leaf(1, nameof(HomeViewModel)), Leaf(2, nameof(ProbeA))));
+        var home = new HomeViewModel();
+        var a = new ProbeA();
+        var b = new ProbeB();
 
-        layout.Add(stats);
-        layout.Add(ipa);
+        layout.Add(home);
+        layout.Add(a);
+        layout.Add(b);
 
-        Assert.Equal(1, layout.LeafOf(stats)!.Id);
-        Assert.Same(layout.Floats.Single(), layout.FloatOf(ipa));
-        Assert.Equal(new Size(480, 360), layout.Floats.Single().Bounds.Size);   // 窓の既定の大きさは種類ごと
-
-        layout.Remove(stats);
-        layout.Add(legend);   // 本体側の行き先はまだ知らない → 独立ウィンドウ
-        Assert.NotNull(layout.FloatOf(legend));
+        Assert.Equal(2, layout.LeafOf(a)!.Id);
+        Assert.Same(layout.Main, layout.LeafOf(b));   // 行き先を知らない種類はホームのいる枠へ
+        Assert.Empty(layout.Floats);
     }
 
     [Fact]
-    public void Main_IsTheLeafHoldingWordDetail()
+    public void Add_KeepsTheSavedTabOrder()
     {
-        var (layout, _, _) = New();
-        var main = new MainViewModel(new AppSettings(), () => { });
-        layout.Place(new WordDetailViewModel(main), layout.LeafById(2)!);
+        var (layout, _, _) = New(Leaf(1, nameof(ProbeA), nameof(HomeViewModel)));
+
+        // 開く順に関わらず、覚えている並び（ProbeA が先）で差し込む。
+        layout.Add(new HomeViewModel());
+        layout.Add(new ProbeA());
+
+        Assert.Equal(new[] { nameof(ProbeA), nameof(HomeViewModel) }, layout.LeafById(1)!.Items.Select(i => i.Kind));
+    }
+
+    [Fact]
+    public void Main_IsTheLeafHoldingHome()
+    {
+        var (layout, _, _) = New(Split(Leaf(1), Leaf(2)));
+        layout.Place(new HomeViewModel(), layout.LeafById(2)!);
         Assert.Equal(2, layout.Main.Id);
     }
 
@@ -106,10 +113,10 @@ public class DockLayoutTests
     public void RemovingLastTab_FoldsTheEmptyLeafIntoItsSibling()
     {
         var (layout, _, _) = New(Split(Leaf(1), Leaf(2)));
-        var stats = new StatsViewModel(null);
-        layout.Place(stats, layout.LeafById(1)!);
+        var a = new ProbeA();
+        layout.Place(a, layout.LeafById(1)!);
 
-        layout.Remove(stats);
+        layout.Remove(a);
 
         Assert.Equal(2, Assert.IsType<DockLeaf>(layout.Root).Id);
     }
@@ -119,8 +126,8 @@ public class DockLayoutTests
     {
         var (layout, _, _) = New(Leaf(1));
         var leaf = layout.LeafById(1)!;
-        var a = new StatsViewModel(null);
-        var b = new IpaToolViewModel();
+        var a = new ProbeA();
+        var b = new ProbeB();
         layout.Place(a, leaf);
         layout.Place(b, leaf);
 
@@ -142,9 +149,9 @@ public class DockLayoutTests
         Assert.Equal(DockAxis.Rows, root.Axis);
 
         // 独立ウィンドウの根を割ると、その窓の根が差し替わる。
-        var ipa = new IpaToolViewModel();
-        var host = layout.Float(ipa, new Point(1, 2))!;
-        layout.Split(layout.LeafOf(ipa)!, DockAxis.Columns, 0.5, newIsSecond: false);
+        var b = new ProbeB();
+        var host = layout.Float(b, new Point(1, 2))!;
+        layout.Split(layout.LeafOf(b)!, DockAxis.Columns, 0.5, newIsSecond: false);
         Assert.IsType<DockSplit>(host.Root);
         Assert.Null(host.Root.Parent);
     }
@@ -161,8 +168,8 @@ public class DockLayoutTests
     public void Join_MovesEveryTabOfTheSiblingIntoSurvivor()
     {
         var (layout, _, _) = New(Split(Leaf(1), Split(Leaf(2), Leaf(3), "Rows")));
-        var a = new StatsViewModel(null);
-        var b = new IpaToolViewModel();
+        var a = new ProbeA();
+        var b = new ProbeB();
         layout.Place(a, layout.LeafById(2)!);
         layout.Place(b, layout.LeafById(3)!);
         var survivor = layout.LeafById(1)!;
@@ -172,25 +179,25 @@ public class DockLayoutTests
         Assert.Same(survivor, layout.Root);
         Assert.Equal(new OverlayViewModel[] { a, b }, survivor.Items);
         Assert.NotNull(survivor.Selected);
-        Assert.Equal(1, layout.Homes[nameof(IpaToolViewModel)]);
+        Assert.Equal(1, layout.Homes[nameof(ProbeB)]);
     }
 
     [Fact]
     public void Dissolve_MovesTabsToSiblingOrClosesSingleLeafWindow()
     {
         var (layout, _, _) = New(Split(Leaf(1), Leaf(2)));
-        var stats = new StatsViewModel(null);
-        layout.Place(stats, layout.LeafById(2)!);
+        var a = new ProbeA();
+        layout.Place(a, layout.LeafById(2)!);
 
         layout.Dissolve(layout.LeafById(2)!);
-        Assert.Same(layout.LeafById(1), layout.LeafOf(stats));
+        Assert.Same(layout.LeafById(1), layout.LeafOf(a));
 
-        var ipa = new IpaToolViewModel();
-        var host = layout.Float(ipa, null)!;
-        layout.Dissolve(layout.LeafOf(ipa)!);
+        var b = new ProbeB();
+        var host = layout.Float(b, null)!;
+        layout.Dissolve(layout.LeafOf(b)!);
         Assert.DoesNotContain(host, layout.Floats);
-        Assert.Null(layout.FloatOf(ipa));       // 窓ごと畳むと中のタブは本体へ引き取る
-        Assert.NotNull(layout.LeafOf(ipa));
+        Assert.Null(layout.FloatOf(b));       // 窓ごと畳むと中のタブは本体へ引き取る
+        Assert.NotNull(layout.LeafOf(b));
     }
 
     [Fact]
@@ -205,9 +212,9 @@ public class DockLayoutTests
     public void Float_SingleTabWindow_CannotBeFloatedAgain()
     {
         var (layout, _, _) = New();
-        var ipa = new IpaToolViewModel();
-        layout.Float(ipa, null);
-        Assert.Null(layout.Float(ipa, new Point(5, 5)));
+        var b = new ProbeB();
+        layout.Float(b, null);
+        Assert.Null(layout.Float(b, new Point(5, 5)));
         Assert.Single(layout.Floats);
     }
 
@@ -215,24 +222,24 @@ public class DockLayoutTests
     public void FloatTitle_JoinsSelectedTabTitles()
     {
         var (layout, _, _) = New();
-        var ipa = new IpaToolViewModel();
-        var host = layout.Float(ipa, null)!;
-        var other = layout.Split(layout.LeafOf(ipa)!, DockAxis.Columns, 0.5, true)!;
-        var stats = new StatsViewModel(null);
-        layout.Place(stats, other);
+        var b = new ProbeB();
+        var host = layout.Float(b, null)!;
+        var other = layout.Split(layout.LeafOf(b)!, DockAxis.Columns, 0.5, true)!;
+        var a = new ProbeA();
+        layout.Place(a, other);
 
-        Assert.Equal($"{ipa.Title} / {stats.Title}", host.Title);
+        Assert.Equal($"{b.Title} / {a.Title}", host.Title);
     }
 
     [Fact]
     public void Move_ToSameLeaf_DoesNothing()
     {
         var (layout, _, _) = New(Split(Leaf(1), Leaf(2)));
-        var stats = new StatsViewModel(null);
+        var a = new ProbeA();
         var leaf = layout.LeafById(1)!;
-        layout.Place(stats, leaf);
-        layout.Move(stats, leaf);
-        Assert.Same(leaf, layout.LeafOf(stats));
+        layout.Place(a, leaf);
+        layout.Move(a, leaf);
+        Assert.Same(leaf, layout.LeafOf(a));
     }
 
     // ---- 書き戻し ------------------------------------------------------------------
@@ -240,34 +247,34 @@ public class DockLayoutTests
     [Fact]
     public void Persist_WritesTreeOpenTabsAndRememberedKinds()
     {
-        var (layout, settings, saves) = New(Split(Leaf(1, nameof(StatsViewModel)), Leaf(2), "Rows", 0.4));
-        var ipa = new IpaToolViewModel();
-        layout.Place(ipa, layout.LeafById(2)!);
+        var (layout, settings, saves) = New(Split(Leaf(1, nameof(ProbeA)), Leaf(2), "Rows", 0.4));
+        var b = new ProbeB();
+        layout.Place(b, layout.LeafById(2)!);
 
         layout.Persist();
 
         Assert.Equal(1, saves());
         Assert.Equal(("Rows", 0.4), (settings.Layout!.Axis, settings.Layout.Ratio));
         var leaves = SavedLeaves(settings.Layout).ToList();
-        Assert.Equal(new[] { nameof(StatsViewModel) }, leaves[0].Tabs);       // 閉じていても行き先は残す
-        Assert.Equal(new[] { nameof(IpaToolViewModel) }, leaves[1].Tabs);
+        Assert.Equal(new[] { nameof(ProbeA) }, leaves[0].Tabs);       // 閉じていても行き先は残す
+        Assert.Equal(new[] { nameof(ProbeB) }, leaves[1].Tabs);
     }
 
     [Fact]
     public void Persist_DropsEmptyForgottenWindowsAndWritesUndecidedPositionAsNull()
     {
         var (layout, settings, _) = New();
-        var ipa = new IpaToolViewModel();
-        layout.Float(ipa, null);
-        var stats = new StatsViewModel(null);
-        var moved = layout.Float(stats, new Point(10, 20))!;
-        layout.Move(stats, layout.LeafById(1)!);   // 行き先が本体へ移った窓は空のまま忘れてよい
+        var b = new ProbeB();
+        layout.Float(b, null);
+        var a = new ProbeA();
+        var moved = layout.Float(a, new Point(10, 20))!;
+        layout.Move(a, layout.LeafById(1)!);   // 行き先が本体へ移った窓は空のまま忘れてよい
 
         layout.Persist();
 
         var saved = Assert.Single(settings.Floats);
         Assert.Null(saved.Left);
-        Assert.Equal(nameof(IpaToolViewModel), saved.Node!.Tabs.Single());
+        Assert.Equal(nameof(ProbeB), saved.Node!.Tabs.Single());
         Assert.DoesNotContain(moved, layout.Floats);
     }
 
@@ -275,9 +282,9 @@ public class DockLayoutTests
     public void Persist_KeepsEmptyWindowThatIsStillAHome()
     {
         var (layout, settings, _) = New();
-        var ipa = new IpaToolViewModel();
-        layout.Float(ipa, new Point(10, 20));
-        layout.Remove(ipa);
+        var b = new ProbeB();
+        layout.Float(b, new Point(10, 20));
+        layout.Remove(b);
 
         layout.Persist();
 
@@ -338,11 +345,11 @@ public class DockLayoutTests
         var (layout, _, _) = New(Leaf(1));
         OverlayViewModel? shown = null;
         layout.SelectedChanged = vm => shown = vm;
-        var stats = new StatsViewModel(null);
+        var a = new ProbeA();
 
-        layout.Place(stats, layout.LeafById(1)!);
+        layout.Place(a, layout.LeafById(1)!);
 
-        Assert.Same(stats, shown);
-        Assert.True(stats.IsActive);
+        Assert.Same(a, shown);
+        Assert.True(a.IsActive);
     }
 }

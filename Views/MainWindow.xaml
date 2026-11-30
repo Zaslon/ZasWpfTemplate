@@ -7,7 +7,7 @@
         xmlns:med="clr-namespace:ZasWpfTemplate.Mediator"
         xmlns:res="clr-namespace:ZasWpfTemplate.Resources"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="{Binding WindowTitle, Converter={StaticResource PlainText}}"
+        Title="{Binding WindowTitle}"
         Width="1280" Height="800"
         MinWidth="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiScale, Converter={StaticResource ScaleMinSize}, ConverterParameter=w900}"
         MinHeight="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiScale, Converter={StaticResource ScaleMinSize}, ConverterParameter=h600}"
@@ -83,13 +83,13 @@
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <!-- アプリの顔。辞書名が長くなるので小さく据える -->
+                        <!-- アプリの顔。名前の前に小さく据える -->
                         <v:SquircleBorder Width="24" Height="24" CornerRadius="6" Background="{StaticResource AccentFill}"
                                 Margin="0,0,9,0" VerticalAlignment="Center">
                             <TextBlock Text="Z" FontSize="13" FontWeight="Bold" Foreground="{StaticResource OnFill}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="NoWrap" />
                         </v:SquircleBorder>
-                        <TextBlock v:LocalizedText.Text="{Binding DictionaryName}" FontWeight="SemiBold"
+                        <TextBlock v:LocalizedText.Text="{Binding AppName}" FontWeight="SemiBold"
                                    FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=h3}"
                                    VerticalAlignment="Center" Margin="0,0,8,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                         <!-- 未保存の印。点の色や形だけでは意味が伝わらず、ツールチップは配信に映らないため、
@@ -117,35 +117,15 @@
                                 v:MenuButton.IsMenuBar="True" AutomationProperties.Name="{x:Static res:Strings.Menu_Bar}"
                                 TextElement.FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=oneline}">
                         <v:MenuButton Style="{StaticResource MenuBarButton}" Header="{x:Static res:Strings.Menu_File}" AccessKey="F" Items="{Binding FileMenuItems}" />
-                        <v:MenuButton Style="{StaticResource MenuBarButton}" Header="{x:Static res:Strings.Menu_Edit}" AccessKey="E" Items="{Binding EditMenuItems}" />
                         <v:MenuButton Style="{StaticResource MenuBarButton}" Header="{x:Static res:Strings.Menu_View}" AccessKey="V" Items="{Binding ViewMenuItems}" />
-                        <v:MenuButton Style="{StaticResource MenuBarButton}" Header="{x:Static res:Strings.Menu_Tools}" AccessKey="T" Items="{Binding ToolsMenuItems}" />
-                        <!-- 単語ウィンドウ・単語数ウィンドウは独立した HWND で、開く／閉じるを切り替える。
-                             項目名は開いているかどうかで変わる（Mediator が開閉のたびに組み直す）。 -->
+                        <!-- 開いている画面の一覧。項目は Mediator が画面の開閉のたびに組み直す。 -->
                         <v:MenuButton Style="{StaticResource MenuBarButton}" Header="{x:Static res:Strings.Menu_Window}" AccessKey="W" Items="{Binding WindowMenuItems}" />
                         <v:MenuButton Style="{StaticResource MenuBarButton}" Header="{x:Static res:Strings.Settings_Title}" AccessKey="S" Items="{Binding SettingsMenuItems}" />
                         <v:MenuButton Style="{StaticResource MenuBarButton}" Header="{x:Static res:Strings.Menu_Help}" AccessKey="H" Items="{Binding HelpMenuItems}" />
                     </StackPanel>
 
                     <WrapPanel HorizontalAlignment="Right" Orientation="Horizontal" Margin="12,0,0,0"
-                               TextElement.FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=oneline}">
-                        <!-- GitHubモードのときだけ現れる。設定 → GitHub でリポジトリ・トークンを登録すると使える。 -->
-                        <Button v:LocalizedText.Content="{x:Static res:Strings.GitHub_LoadButton}" Style="{StaticResource ToolbarButton}" r:IntentTrigger.OnClick="GitHubLoadRequested" IsEnabled="{Binding CanGitHubLoad}"
-                                Visibility="{Binding IsGitHubMode, Converter={StaticResource BoolVis}}"
-                                ToolTip="{x:Static res:Strings.GitHub_LoadButtonTooltip}" />
-                        <!-- 唯一の塗りつぶし。取り消せない外向きの操作なので、押す前に他と見分けが付くようにする。 -->
-                        <Button v:LocalizedText.Content="{x:Static res:Strings.GitHub_CommitButton}" Style="{StaticResource PrimaryButton}" r:IntentTrigger.OnClick="GitHubCommitRequested" IsEnabled="{Binding CanGitHubCommit}"
-                                Margin="4,0" Visibility="{Binding IsGitHubMode, Converter={StaticResource BoolVis}}"
-                                ToolTip="{x:Static res:Strings.GitHub_CommitButtonTooltip}" />
-                        <Border Width="1" Background="{StaticResource Divider}" Margin="6,5"
-                                Visibility="{Binding IsGitHubMode, Converter={StaticResource BoolVis}}" />
-                        <Button v:LocalizedText.Content="{x:Static res:Strings.Main_NewWordButton}" Style="{StaticResource ToolbarAccentButton}" r:IntentTrigger.OnClick="NewWordRequested" IsEnabled="{Binding CanNewWord}" />
-                        <Button v:LocalizedText.Content="{x:Static res:Strings.Examples_Title}" Style="{StaticResource ToolbarButton}" r:IntentTrigger.OnClick="ShowExamplesRequested" IsEnabled="{Binding CanShowExamples}"
-                                ToolTip="{x:Static res:Strings.Main_ExamplesButtonTooltip}" />
-                        <Button x:Name="BrowserButton" v:LocalizedText.Content="{x:Static res:Strings.Browser_Title}" Style="{StaticResource ToolbarButton}"
-                                r:IntentTrigger.OnClick="OpenScreenRequested" r:IntentTrigger.Payload="{x:Static med:AppCommand.ShowBrowser}"
-                                IsEnabled="{Binding CanShowBrowser}" ToolTip="{x:Static res:Strings.Browser_ButtonTooltip}" />
-                    </WrapPanel>
+                               TextElement.FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=oneline}" />
                 </DockPanel>
             </Border>
 
@@ -155,11 +135,6 @@
                     <TextBlock DockPanel.Dock="Right" Text="{Binding VersionLabel}" Foreground="{StaticResource Muted}"
                                Margin="12,0,0,0" VerticalAlignment="Center"
                                FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=body}" />
-                    <v:SquircleBorder DockPanel.Dock="Right" Background="{StaticResource Raised}" BorderBrush="{StaticResource Divider}"
-                            BorderThickness="1" CornerRadius="6" Padding="10,2" Margin="12,0,0,0" VerticalAlignment="Center">
-                        <TextBlock v:LocalizedText.Text="{Binding CountLabel}" Foreground="{StaticResource Muted}"
-                                   FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=body}" />
-                    </v:SquircleBorder>
                     <!-- フッタは 1 行固定。折り返すと状況によってフッタの高さが変わり、下端の位置が動く -->
                     <!-- Padding と負の Margin を打ち消し合わせ、光る範囲だけ広げてレイアウトへの影響を消している。
                          StatusFlashBrush は Status が変わるたびに FlashStatus が StatusFlashStoryboard で光らせる。 -->
@@ -213,7 +188,7 @@
 
             <!-- 画面の割り付け。枠（タブ束）と、それを 2 つに割った境目の入れ子をそのまま描く。
                  上下左右の決め打ちは持たず、枠の四隅を引いて割ったり結合したりする（Blender と同じ操作）。
-                 検索もブラウザも他のオーバーレイと同じ 1 枚のタブで、どの枠にも置ける。
+                 どの画面も同じ 1 枚のタブで、どの枠にも置ける。
                  描き分けは App.xaml の DataTemplate（DockSplit / DockLeaf）が持つ。 -->
             <ContentControl Content="{Binding Layout.Root}"
                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />

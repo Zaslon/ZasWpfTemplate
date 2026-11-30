@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
-using System.Windows.Media;
 using ZasWpfTemplate.Services;
 using ZasWpfTemplate.ViewModels;
 
@@ -37,20 +36,6 @@ public sealed class NullToVisibilityConverter : IValueConverter
         var isNull = value is null || (value is string s && s.Length == 0);
         if (parameter as string == "invert") isNull = !isNull;
         return isNull ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
-        => Binding.DoNothing;
-}
-
-public sealed class CountToVisibilityConverter : IValueConverter
-{
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        var n = value is int i ? i : (value as System.Collections.ICollection)?.Count ?? 0;
-        var hasItems = n > 0;
-        if (parameter as string == "invert") hasItems = !hasItems;
-        return hasItems ? Visibility.Visible : Visibility.Collapsed;
     }
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -161,31 +146,4 @@ public sealed class SplitMarginConverter : IMultiValueConverter
 
     public object[] ConvertBack(object? value, Type[] targetTypes, object? parameter, CultureInfo culture)
         => throw new NotSupportedException();
-}
-
-/// <summary>設定に書かれた色文字列をそのままブラシにする。不正値は透明扱い。</summary>
-public sealed class StringToBrushConverter : IValueConverter
-{
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        if (value is not string s || s.Length == 0) return Brushes.Transparent;
-        try { return (Brush)new BrushConverter().ConvertFromString(s)!; }
-        catch (FormatException) { return Brushes.Transparent; }
-        catch (NotSupportedException) { return Brushes.Transparent; }
-    }
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
-        => Binding.DoNothing;
-}
-
-/// <summary>UI 文字列の <c>[en]</c> タグを落として素の文字列にする。ウィンドウの Title のように
-/// OS 側が描く場所は区間ごとにフォントを変えられないため、Views/LocalizedText.cs ではなく
-/// こちらを通す。</summary>
-public sealed class PlainTextConverter : IValueConverter
-{
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-        => EnTag.Strip(value as string);
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
-        => Binding.DoNothing;
 }

@@ -5,25 +5,13 @@ using System.Text.Json.Serialization;
 
 namespace ZasWpfTemplate.Services;
 
-/// <summary>辞書の編集元。<see cref="GitHub"/> のときは MainViewModel が自動保存を強制的に無効化する
-/// （唯一の書き込みタイミングをコミットに一本化するため）。</summary>
-public enum EditMode { Local, GitHub }
-
-/// <summary>Heksa フォントの取り先。<see cref="File"/> は ttf / otf のパス、<see cref="Installed"/> は
-/// PC にインストール済みのフォント名を使う。</summary>
-public enum HeksaFontSource { File, Installed }
-
 /// <summary>配色。<see cref="System"/> は Windows の「アプリ モード」（ライト／ダーク）に合わせる。</summary>
 public enum AppTheme { System, Light, Dark }
 
 public sealed class AppSettings
 {
-    // OS の言語ではなく "ja" を既定にする。settings.json にこの項目がまだ無い（i18n 対応前からの）
-    // 利用者が、端末の言語設定に関わらずこれまでどおり日本語のまま使い続けられるようにするため。
+    // OS の言語ではなく "ja" を既定にする。端末の言語設定に関わらず、既定の resx（日本語）から始める。
     public string Language { get; set; } = "ja";
-
-    public string? LastDictionaryPath { get; set; }
-    public string? ChangelogPath { get; set; }
 
     // 標準の枠が無いので OS は大きさを覚えてくれない。最後に閉じたときのウィンドウの大きさを自前で持つ。
     // 最大化して閉じた場合は、次に元へ戻したときの大きさが分かるよう最大化前の大きさを保つ。
@@ -32,54 +20,23 @@ public sealed class AppSettings
     public bool WindowMaximized { get; set; }
 
     // 表示の設定（ZasDesignSystem tokens.md「表示の設定」）。どれも 表示 → 表示の設定 で選んだ時点で反映する。
-    // FontScale は font-scale（1.0〜2.0）。旧版は 0.6〜3.0 を許していたので、読み込んだ値は使う側で丸める。
+    // FontScale は font-scale（1.0〜2.0）。手で書き換えた値は範囲外になりうるので、読み込んだ値は使う側で丸める。
     public double FontScale { get; set; } = 1.0;
     public double UiScale { get; set; } = 1.0;
     public Density Density { get; set; } = Density.Standard;
     // null は表示言語の既定の書体（Strings.Meta_UIFontFamily）。
     public string? UiFontFamily { get; set; }
 
-    public bool AutoSave { get; set; }
-
     // 起動時にだけ反映する（ThemePalette）。
     public AppTheme Theme { get; set; } = AppTheme.System;
 
-    public EditMode Mode { get; set; } = EditMode.Local;
-
-    // GitHub モードの接続先。アクセストークンは秘密情報のため settings.json には含めず、
-    // GitHubApi.TokenPath（%APPDATA%\ZasWpfTemplate\github_token）に別置きする。
-    public string? GitHubOwner { get; set; }
-    public string? GitHubRepo { get; set; }
-    public string GitHubBranch { get; set; } = "main";
-    public string? GitHubJsonPath { get; set; }
-    public string? GitHubChangelogPath { get; set; }
-
-    public bool HeksaEnabled { get; set; }
-    // 取り先を切り替えても、もう一方の値は消さずに持っておく（戻したときに選び直さずに済むように）。
-    public HeksaFontSource HeksaFontSource { get; set; } = HeksaFontSource.File;
-    public string? HeksaFontPath { get; set; }
-    public string? HeksaFontName { get; set; }
-
-    public string SortOrder { get; set; } = TextProcessor.DefaultSortOrder;
-
     // 画面の割り付け。枠の入れ子と、枠ごとに住む種類名（OverlayViewModel.Kind）を丸ごと持つ。
-    // 読めないときは既定の割り付け（左に検索、右に単語詳細）から始める。
+    // 読めないときは既定の割り付けから始める（DockLayout.Fresh）。
     public DockNodeSettings? Layout { get; set; }
 
     // 本体の窓から持ち出したタブ（独立ウィンドウ）。窓ごとに割り付けと位置・大きさを持つ。
     // 中身が空の窓は開かないが、次にその種類を開いたとき同じ位置へ出すために記憶としては残す。
     public List<DockFloatSettings> Floats { get; set; } = new();
-
-    public bool StreamWindowTopmost { get; set; } = true;
-    public string StreamBackground { get; set; } = "#00B140";
-    public double StreamFontScale { get; set; } = 2.2;
-    public bool StreamShowTranslations { get; set; } = true;
-    public bool StreamShowContents { get; set; }
-
-    // ブラウザ（WebView2）のタブ。開いているかどうかと開始 URL だけを覚える。
-    // 大きさは枠の割り付けが持つので、ここには持たない。
-    public bool BrowserVisible { get; set; }
-    public string BrowserStartUrl { get; set; } = "https://www.google.com/";
 
     private static string FilePath => AppDataDir.Combine("settings.json");
 
@@ -87,7 +44,7 @@ public sealed class AppSettings
     {
         WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        // Mode を数値ではなく "Local" / "GitHub" のまま書く。settings.json は手で直すこともあるため。
+        // 列挙値を数値ではなく名前のまま書く。settings.json は手で直すこともあるため。
         Converters = { new JsonStringEnumConverter() }
     };
 

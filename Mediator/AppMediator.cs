@@ -1,8 +1,5 @@
-using System.IO;
 using System.Runtime.CompilerServices;
-using System.Text.Json.Nodes;
 using System.Windows;
-using ZasWpfTemplate.Models;
 using ZasWpfTemplate.Resources;
 using ZasWpfTemplate.Root;
 using ZasWpfTemplate.Services;
@@ -17,7 +14,7 @@ namespace ZasWpfTemplate.Mediator;
 /// （ShellPhase / DragPhase / DocPhase）の遷移として処理される。
 /// 外界（IO・OS ダイアログ）へは IAppServices 経由でしか触らない。
 /// </summary>
-public sealed partial class AppMediator
+public sealed class AppMediator
 {
     /// <summary>タブを運んでいるとき、枠の端からこの範囲内なら合流ではなく分割の下見を出す。</summary>
     private const double EdgeZone = 48;
@@ -37,12 +34,10 @@ public sealed partial class AppMediator
     private readonly List<HostCommand> _queuedHosts = new();
 
     private DragContext _drag = DragContext.Idle;
-    private object? _rowDragSource;
 
     /// <summary>確認ダイアログの i 番が選ばれたら次に行う裁定。ShellPhase.Modal の間だけ有効で、畳んだら捨てる。</summary>
     private Action?[]? _pendingChoices;
     private bool _modal;
-    private bool _gitHubBusy;
     private bool _closing;
     private bool _starting;
     private bool _persistRequested;
@@ -54,8 +49,6 @@ public sealed partial class AppMediator
     private WindowState _shellWindowState = WindowState.Normal;
     private WindowBounds? _shellBounds;
     private int _popupLayers;
-    private bool _streamOpen;
-    private bool _countOpen;
     private SettingsViewModel? _settingsState;
     private Guid? _settingsHostId;
 
@@ -64,20 +57,17 @@ public sealed partial class AppMediator
         _services = services;
         _state = state;
         _layout = layout;
-        _search = new SearchService(_text, null);
-        _relations = new RelationService(Choices.Current.Relations);
         // どこかの枠で表に出るタブが変わった（開いた・選び直した・隣へ移った）＝触ったうち。Esc はここで一番新しいものを閉じる。
         _layout.SelectedChanged = Touch;
     }
 
     public ShellPhase Shell => _closing ? ShellPhase.Closing
         : _modal ? ShellPhase.Modal
-        : _gitHubBusy ? ShellPhase.ModalBusy
         : ShellPhase.Normal;
 
     public DragPhase Drag => _drag.Phase;
 
-    public DocPhase Doc => _doc is null ? DocPhase.NoDocument : _state.IsDirty ? DocPhase.Dirty : DocPhase.Clean;
+    public DocPhase Doc => DocPhase.NoDocument;
 
     /// <summary>裁定で決まった描画パラメータの更新要求。DockPresenter が受ける。</summary>
     public event Action<DragEffect>? DragEffectIssued;
@@ -97,18 +87,12 @@ public sealed partial class AppMediator
     /// <summary>ドラッグの動き出しの閾値（DIP）。View 層の既定値（SystemParameters）を差し込む。</summary>
     public Size DragThreshold { get; set; } = new(4, 4);
 
-    /// <summary>並べ替え中の一覧。行の実体は View にしか無いので、掴んだ Intent の Payload をそのまま預かって Presenter に渡す。</summary>
-    public object? RowDragSource => _rowDragSource;
-
-    /// <summary>起動時の割り付けと辞書の復元。Presenter の購読を張ってから 1 回だけ呼ぶ。</summary>
+    /// <summary>起動時の割り付けの復元。Presenter の購読を張ってから 1 回だけ呼ぶ。</summary>
     public void Start() => Batch(() =>
     {
         _starting = true;
-        ShowOverlay(new SearchViewModel(_state));
-        ShowOverlay(new WordDetailViewModel(_state));
-        if (_state.Browser.IsOpen) OpenBrowserTab();
-        ApplySettings();
-        if (Settings.LastDictionaryPath is { } last && _services.FileExists(last)) LoadDictionary(last);
+        ShowOverlay(new HomeViewModel());
+        ApplyDisplayState();
 
         // 標準の枠が無いので OS は大きさを覚えてくれない。前回閉じたときの大きさをここで復元する。
         var s = Settings;
@@ -120,20 +104,9 @@ public sealed partial class AppMediator
     public void Dispatch(Intent intent) => Batch(() => Route(intent));
 
     /// <summary>ボタンの有効・無効。ShellPresenter が Can* を出し直すときに引く。</summary>
-    public bool CanExecute(AppCommand command) => CommandGate.CanExecute(command, Gate(null));
+    public bool CanExecute(AppCommand command) => CommandGate.CanExecute(command, Gate());
 
-    private bool CanExecute(AppCommand command, Word? rowItem) => CommandGate.CanExecute(command, Gate(rowItem));
-
-    /// <summary>ツールバーとショートカットは選択中の単語を、行のメニューは渡された単語を見る。</summary>
-    private GateContext Gate(Word? rowItem) => new(
-        Shell, Doc, _state.IsGitHubMode, _gitHubBusy, _state.IsGitHubSynced, EditorOpen,
-        _layout.Overlays.Select(o => o.Kind).ToHashSet(), (rowItem ?? _state.SelectedWord) is not null,
-        CanUndo, CanRedo);
-
-    /// <summary>編集中は辞書の差し替えを止める。保存の宛先だけが入れ替わるのを防ぐため。
-    /// 凡例は表示と編集を同じタブで切り替えるので、種類ではなく編集中かどうかで見る。</summary>
-    private bool EditorOpen => _layout.Overlays.Any(o =>
-        ScreenRegistry.For(o.Kind).BlocksDictionarySwap || o is LegendViewModel { IsEditing: true });
+    private GateContext Gate() => new(Shell, Doc, _layout.Overlays.Select(o => o.Kind).ToHashSet());
 
     private AppSettings Settings => _services.Settings;
 
@@ -141,7 +114,6 @@ public sealed partial class AppMediator
 
     /// <summary>
     /// 裁定 1 回ぶんの枠。中で起きた変更は最後にまとめて出す（Changed は 1 回だけ、窓の操作は最後に）。
-    /// 非同期処理の続き（await の後）もここを通す。
     /// ボタンの有効・無効は IsEnabled のバインドで、WPF はこれを自動では再評価しない。
     /// Changed を受けた ShellPresenter が出し直すので、Changed を漏らすとボタンが固まったままになる。
     /// </summary>
@@ -209,12 +181,6 @@ public sealed partial class AppMediator
     /// <summary>操作の完了の知らせ（SUC）。</summary>
     private void SetSuccess(string status) => SetStatus(status, StatusSemantic.Success);
 
-    /// <summary>一部だけ果たせなかった・操作が実行されなかった知らせ（WRN）。</summary>
-    private void SetWarning(string status) => SetStatus(status, StatusSemantic.Warning);
-
-    /// <summary>失敗の知らせ（ERR）。文言だけで失敗と分かるように書いたうえで、アイコンと強調の色も変える。</summary>
-    private void SetFailure(string status) => SetStatus(status, StatusSemantic.Error);
-
     private void SetStatus(string status, StatusSemantic semantic)
     {
         var attention = semantic is StatusSemantic.Warning or StatusSemantic.Error;
@@ -225,12 +191,6 @@ public sealed partial class AppMediator
         // 光らせるのは注意を引く通知だけ。情報・成功は強調しない
         // （ZasDesignSystem implementation/common.md「ステータスバー」：Interruption 0・1 は強調しない）。
         if (attention && !_starting) Queue(new HostCommand.FlashStatus(semantic));
-    }
-
-    private void SetGitHubBusy(bool busy)
-    {
-        _gitHubBusy = busy;
-        _state.IsGitHubBusy = busy;
     }
 
     // ---- 振り分け -------------------------------------------------------------------
@@ -246,9 +206,8 @@ public sealed partial class AppMediator
         var payload = intent.Payload;
         switch (intent.Kind)
         {
-            case IntentKind.AreaGripPressed or IntentKind.TabGripPressed or IntentKind.RowGripPressed
-                or IntentKind.SplitGripPressed or IntentKind.PointerMoved or IntentKind.PointerReleased
-                or IntentKind.PointerCaptureLost:
+            case IntentKind.AreaGripPressed or IntentKind.TabGripPressed or IntentKind.SplitGripPressed
+                or IntentKind.PointerMoved or IntentKind.PointerReleased or IntentKind.PointerCaptureLost:
                 StepDrag(intent);
                 break;
             case IntentKind.CancelRequested:
@@ -275,155 +234,7 @@ public sealed partial class AppMediator
                 if (payload is AppCommand screen) OpenScreen(screen);
                 break;
             case IntentKind.FocusScreenRequested:
-                if (payload is OverlayViewModel focus) FocusOverlay(focus);
-                break;
-
-            case IntentKind.OpenDictionaryRequested:
-                if (CanExecute(AppCommand.Open)) OpenDictionary();
-                break;
-            case IntentKind.NewDictionaryRequested:
-                if (CanExecute(AppCommand.NewDictionary)) NewDictionary();
-                break;
-            case IntentKind.SaveRequested:
-                if (CanExecute(AppCommand.Save)) Save(false);
-                break;
-            case IntentKind.SaveAsRequested:
-                if (CanExecute(AppCommand.SaveAs)) Save(true);
-                break;
-            case IntentKind.UndoRequested:
-                if (CanExecute(AppCommand.Undo)) Undo();
-                break;
-            case IntentKind.RedoRequested:
-                if (CanExecute(AppCommand.Redo)) Redo();
-                break;
-
-            case IntentKind.NewWordRequested:
-                if (CanExecute(AppCommand.NewWord)) NewWord();
-                break;
-            case IntentKind.EditWordRequested:
-                // 一覧から単語を指して開くときは、開いている編集を差し替える（同じ単語なら前に出すだけ）。
-                // 選択中の単語を開くとき（ツールバー・ショートカット）は同じ画面を 2 枚にしない。
-                if (payload is Word target) RequestEditWord(target);
-                else if (CanExecute(AppCommand.EditWord)) EditWord(_state.SelectedWord);
-                break;
-            case IntentKind.DuplicateWordRequested:
-                if (CanExecute(AppCommand.DuplicateWord, payload as Word)) DuplicateWord(payload as Word ?? _state.SelectedWord);
-                break;
-            case IntentKind.DeleteWordRequested:
-                if (CanExecute(AppCommand.DeleteWord, payload as Word)) ConfirmDeleteWord(payload as Word ?? _state.SelectedWord);
-                break;
-            case IntentKind.SelectWordRequested:
-                SelectWord(payload as Word);
-                break;
-            case IntentKind.FollowRelationRequested:
-                FollowRelation(payload as Relation);
-                break;
-            case IntentKind.WordCommitted:
-                if (OpenOf<WordEditViewModel>() is { } edited && edited.Validate()) CommitEdit(edited);
-                break;
-            case IntentKind.WordEditCancelled:
-                if (OpenOf<WordEditViewModel>() is { } cancelled) RequestCloseOverlay(cancelled, () => CloseOverlay(cancelled));
-                break;
-
-            case IntentKind.ShowExamplesRequested:
-                if (CanExecute(AppCommand.ShowExamples)) ShowExamples();
-                break;
-            case IntentKind.NewExampleRequested:
-                if (CanExecute(AppCommand.EditExample)) { RememberExampleQuery(); ShowExampleEditor(null); }
-                break;
-            case IntentKind.EditExampleRequested:
-                if (payload is Example example && CanExecute(AppCommand.EditExample)) { RememberExampleQuery(); ShowExampleEditor(example); }
-                break;
-            case IntentKind.DeleteExampleRequested:
-                if (OpenOf<ExampleEditViewModel>() is { CanDelete: true } deleting) ConfirmDeleteExample(deleting);
-                break;
-            case IntentKind.ExampleCommitted:
-                if (OpenOf<ExampleEditViewModel>() is { } committed && committed.Validate()) CommitExample(committed);
-                break;
-            case IntentKind.ExampleEditCancelled:
-                if (OpenOf<ExampleEditViewModel>() is { } leaving) RequestCloseOverlay(leaving, () => BackFromExampleEditor(leaving));
-                break;
-            case IntentKind.ExampleOfferFetchRequested:
-                if (OpenOf<ExampleEditViewModel>() is { CanFetch: true } fetching) _ = FetchOfferAsync(fetching);
-                break;
-            case IntentKind.ZpdicApiKeySaveRequested:
-                if (OpenOf<ExampleEditViewModel>() is { CanSaveApiKey: true } keyed) SaveApiKey(keyed);
-                break;
-
-            // 条件が変わったときだけ絞り直す。一覧を作り直すと選択中の行が外れるので、同じ条件の
-            // 再通知（Enter での流し込み、選択中のチップの押し直し）では何もしない。
-            case IntentKind.QueryChanged:
-                if (_state.Query != _filteredQuery) ApplyFilter();
-                break;
-            case IntentKind.SearchModeChanged:
-                if (payload is string mode && Enum.TryParse<SearchMode>(mode, out var m) && m != _state.SearchMode)
-                {
-                    _state.SearchMode = m;
-                    ApplyFilter();
-                }
-                break;
-            case IntentKind.SearchScopeChanged:
-                if (payload is string scope && Enum.TryParse<SearchScope>(scope, out var sc) && sc != _state.SearchScope)
-                {
-                    _state.SearchScope = sc;
-                    ApplyFilter();
-                }
-                break;
-            case IntentKind.ClearQueryRequested:
-                _state.Query = "";
-                if (_filteredQuery != "") ApplyFilter();
-                break;
-            case IntentKind.FocusResultListRequested:
-                Queue(new HostCommand.MoveFocus(FocusTarget.ResultList));
-                break;
-            case IntentKind.FocusQueryBoxRequested:
-                Queue(new HostCommand.MoveFocus(FocusTarget.QueryBox));
-                break;
-
-            case IntentKind.BrowserNavigateRequested:
-                var url = BrowserAddress.Normalize(_state.Browser.Address);
-                _state.Browser.Address = url;
-                _state.Browser.RequestNavigate(url);
-                break;
-            case IntentKind.BrowserBackRequested:
-                if (_state.Browser.CanGoBack) _state.Browser.RequestBack();
-                break;
-            case IntentKind.BrowserForwardRequested:
-                if (_state.Browser.CanGoForward) _state.Browser.RequestForward();
-                break;
-            case IntentKind.BrowserReloadRequested:
-                _state.Browser.RequestReload();
-                break;
-
-            case IntentKind.ChangelogExportRequested:
-                if (OpenOf<ChangelogViewModel>() is { } exported) ExportChangelog(exported.ChangelogPath);
-                break;
-            case IntentKind.ChangelogRelinkRequested:
-                if (OpenOf<ChangelogViewModel>() is { } relinked && RelinkChangelog())
-                {
-                    CloseOverlay(relinked);
-                    ShowOverlay(BuildChangelog());
-                }
-                break;
-
-            case IntentKind.LegendEditRequested:
-                if (OpenOf<LegendViewModel>() is { CanEdit: true, IsEditing: false } legend) legend.BeginEdit(LegendEditSource());
-                break;
-            case IntentKind.LegendCommitted:
-                if (OpenOf<LegendViewModel>() is { IsEditing: true } legendEdited) CommitLegend(legendEdited);
-                break;
-            case IntentKind.LegendEditCancelled:
-                if (OpenOf<LegendViewModel>() is { IsEditing: true } legendCancelled) RequestCloseOverlay(legendCancelled, legendCancelled.EndEdit);
-                break;
-
-            case IntentKind.GitHubLoadRequested:
-                if (CanExecute(AppCommand.GitHubLoad)) _ = LoadFromGitHubAsync();
-                break;
-            case IntentKind.GitHubCommitRequested:
-                if (CanExecute(AppCommand.GitHubCommit)) ShowCommitDialog();
-                break;
-            case IntentKind.GitHubCommitConfirmed:
-                ConfirmCommit();
+                if (payload is OverlayViewModel focus && _layout.LeafOf(focus) is not null) Reveal(focus);
                 break;
 
             case IntentKind.ConfirmChoiceSelected:
@@ -439,56 +250,9 @@ public sealed partial class AppMediator
             case IntentKind.SettingsApplyRequested:
                 if (_settingsState is { } applied) ApplySettingsForm(applied, intent.Context.HostId);
                 break;
-            case IntentKind.PickHeksaFontRequested:
-                if (_settingsState is { } fontForm
-                    && _services.PickOpenPath(Strings.Settings_PickFontDialogTitle, Strings.Settings_FontFilter) is { } font)
-                    fontForm.HeksaFontPath = font;
-                break;
-            case IntentKind.SettingsHeksaSourceSelected:
-                if (_settingsState is { } sourceForm && payload is string hs && Enum.TryParse<HeksaFontSource>(hs, out var heksaSource))
-                    sourceForm.HeksaFontSource = heksaSource;
-                break;
-            case IntentKind.SettingsModeSelected:
-                if (_settingsState is { } modeForm && payload is string em && Enum.TryParse<EditMode>(em, out var editMode))
-                    modeForm.Mode = editMode;
-                break;
             case IntentKind.SettingsThemeSelected:
                 if (_settingsState is { } themeForm && payload is string th && Enum.TryParse<AppTheme>(th, out var theme))
                     themeForm.Theme = theme;
-                break;
-            case IntentKind.SettingsReciprocalResetRequested:
-                _settingsState?.ResetReciprocal();
-                break;
-
-            case IntentKind.TranslationRowAddRequested:
-                OpenOf<WordEditViewModel>()?.AddTranslationRow();
-                break;
-            case IntentKind.TranslationRowRemoveRequested:
-                if (payload is TranslationRow tr) OpenOf<WordEditViewModel>()?.RemoveTranslationRow(tr);
-                break;
-            case IntentKind.ContentRowAddRequested:
-                if (payload is string contentType) OpenOf<WordEditViewModel>()?.AddContentType(contentType);
-                break;
-            case IntentKind.ContentRowRemoveRequested:
-                if (payload is ContentRow cr) OpenOf<WordEditViewModel>()?.RemoveContentRow(cr);
-                break;
-            case IntentKind.VariationRowAddRequested:
-                OpenOf<WordEditViewModel>()?.AddVariationRow();
-                break;
-            case IntentKind.VariationRowRemoveRequested:
-                if (payload is VariationRow vr) OpenOf<WordEditViewModel>()?.RemoveVariationRow(vr);
-                break;
-            case IntentKind.RelationRowAddRequested:
-                if (payload is Word relationTarget) OpenOf<WordEditViewModel>()?.AddRelation(relationTarget);
-                break;
-            case IntentKind.RelationRowRemoveRequested:
-                if (payload is RelationRow rr) OpenOf<WordEditViewModel>()?.RemoveRelationRow(rr);
-                break;
-            case IntentKind.ExampleWordAddRequested:
-                if (payload is Word exampleWord) OpenOf<ExampleEditViewModel>()?.AddWord(exampleWord);
-                break;
-            case IntentKind.ExampleWordRemoveRequested:
-                if (payload is ExampleWord ew) OpenOf<ExampleEditViewModel>()?.RemoveWord(ew);
                 break;
 
             case IntentKind.WindowCloseRequested:
@@ -507,14 +271,6 @@ public sealed partial class AppMediator
             case IntentKind.WindowStateChanged:
                 if (RoleOf(intent) is HostRole.Shell && payload is WindowState ws) _shellWindowState = ws;
                 break;
-            case IntentKind.StreamWindowToggleRequested:
-                _streamOpen = !_streamOpen;
-                Queue(new HostCommand.ToggleStream(_streamOpen));
-                break;
-            case IntentKind.CountWindowToggleRequested:
-                _countOpen = !_countOpen;
-                Queue(new HostCommand.ToggleCount(_countOpen));
-                break;
 
             case IntentKind.PopupLayerOpened:
                 // 値選択のプルダウンと階層メニューは見た目も役割も別だが、同時に開いていると紛らわしいので
@@ -524,8 +280,6 @@ public sealed partial class AppMediator
                 break;
             case IntentKind.PopupLayerClosed:
                 if (_popupLayers > 0) _popupLayers--;
-                break;
-            case IntentKind.RowMenuOpening:
                 break;
 
             case IntentKind.UnhandledExceptionRaised:
@@ -564,12 +318,10 @@ public sealed partial class AppMediator
             DragThreshold.Width, DragThreshold.Height, sourceItems, sourceIndex);
         var step = DragTransitions.Step(_drag, intent, env);
 
-        if (intent.Kind == IntentKind.RowGripPressed && step.Next.Phase == DragPhase.RowGripArmed) _rowDragSource = intent.Payload;
         _drag = step.Next;
         // 下見・着色を先に消してから木を組み替える（掴んだまま組み替えると掴みが解けなくなる）。
         // 遷移表が Clear* → Commit* の順で副作用を並べているので、その順に 1 つずつ適用する。
         foreach (var effect in step.Effect.Flat()) Apply(effect);
-        if (_drag.Phase == DragPhase.Idle) _rowDragSource = null;
     }
 
     private void Apply(DragEffect effect)
@@ -681,14 +433,6 @@ public sealed partial class AppMediator
             choices.Select(c => new ConfirmChoice(c.Label, c.IsDanger)).ToList()));
     }
 
-    /// <summary>確認ダイアログの層に確認以外の画面（コミットメッセージの編集）を出す。</summary>
-    private void ShowModal(OverlayViewModel vm)
-    {
-        _pendingChoices = null;
-        _modal = true;
-        _state.ModalOverlay = vm;
-    }
-
     /// <summary>設定ウィンドウの中に確認を出す。設定ウィンドウはモーダルで本体を触れないため、本体の層には出せない。
     /// 選ばれた後の流れ（Choose・DismissModal）は本体の確認と共通。</summary>
     private void ConfirmInSettings(SettingsViewModel form, string title, string message, params (string Label, bool IsDanger, Action? Then)[] choices)
@@ -744,20 +488,37 @@ public sealed partial class AppMediator
 
     private void CloseOverlay(OverlayViewModel vm)
     {
-        // ブラウザは次の起動で開き直すかどうかを覚えているので、タブを閉じたことを記憶にも伝える。
-        if (vm is BrowserTabViewModel) DeactivateBrowser();
         _layout.Remove(vm);
         _recent.Remove(vm);
         RequestPersist();
     }
+
+    /// <summary>
+    /// 入力内容の破棄を伴う閉じ方（タブの ×・Esc・窓を閉じる）の入口。
+    /// 書きかけの変更があれば確認し、破棄してよいと答えたときだけ close を行う。
+    /// </summary>
+    private void RequestCloseOverlay(OverlayViewModel vm, Action close)
+    {
+        if (UnsavedMessageOf(vm) is not { } message) { close(); return; }
+        Confirm(Strings.App_UnsavedCloseTitle, message,
+            (Strings.App_CloseWithoutSaving, true, close),
+            (Strings.Common_KeepEditing, false, null));
+    }
+
+    /// <summary>閉じると失われる書きかけがあれば、その確認文。無ければ null。
+    /// 書きかけを持つ画面を足したら、ここに 1 行足す。</summary>
+    private static string? UnsavedMessageOf(OverlayViewModel vm) => vm switch
+    {
+        _ => null,
+    };
 
     private void OpenScreen(AppCommand screen)
     {
         if (!CanExecute(screen)) return;
         switch (screen)
         {
-            case AppCommand.ShowBrowser:
-                OpenBrowserTab();
+            case AppCommand.ShowHome:
+                ShowTool(() => new HomeViewModel());
                 break;
             case AppCommand.ShowSettings:
                 ShowSettings();
@@ -765,47 +526,34 @@ public sealed partial class AppMediator
             case AppCommand.ShowDisplaySettings:
                 ShowDisplaySettings();
                 break;
-            case AppCommand.ShowUsage:
-                _services.OpenExternal(Const.UsageUrl);
-                break;
             case AppCommand.ShowAbout:
                 Confirm(Strings.Menu_About, string.Format(Strings.About_Message, _state.VersionLabel),
                     (Strings.Common_Close, false, null));
-                break;
-            case AppCommand.ShowExamples:
-                ShowExamples();
-                break;
-            case AppCommand.ShowDialectTool:
-                ShowTool(() => new DialectToolViewModel(_state.SelectedWord?.Form));
-                break;
-            case AppCommand.ShowIpaTool:
-                ShowTool(() => new IpaToolViewModel());
-                break;
-            case AppCommand.ShowStats:
-                ShowTool(() => new StatsViewModel(_doc));
-                break;
-            case AppCommand.ShowLegend:
-                ShowTool(() => new LegendViewModel(BuildLegendMarkdown(), _doc is not null));
-                break;
-            case AppCommand.ShowChangelog:
-                ShowTool(BuildChangelog);
                 break;
         }
     }
 
     /// <summary>
-    /// ツール類を開く。すでに開いていれば作り直さず、そのタブを表に出す（見ている位置や
+    /// 画面を開く。すでに開いていれば作り直さず、そのタブを表に出す（見ている位置や
     /// 打ちかけの入力を捨てないため）。独立ウィンドウにいるならその窓を前に出す。
     /// </summary>
     private void ShowTool<T>(Func<T> create) where T : OverlayViewModel
     {
-        if (OpenOf<T>() is not { } open)
+        if (OpenOf<T>() is { } open)
         {
-            open = create();
-            ShowOverlay(open);
+            Reveal(open);
+            return;
         }
-        else if (_layout.LeafOf(open) is { } leaf) leaf.Selected = open;
+        open = create();
+        ShowOverlay(open);
         FocusOverlay(open);
+    }
+
+    /// <summary>開いているタブを表に出し、そのタブがいる窓を前に出す。</summary>
+    private void Reveal(OverlayViewModel vm)
+    {
+        if (_layout.LeafOf(vm) is { } leaf) leaf.Selected = vm;
+        FocusOverlay(vm);
     }
 
     /// <summary>そのタブがいる窓を前に出す。</summary>
@@ -815,36 +563,10 @@ public sealed partial class AppMediator
         else if (_shellHostId is { } shell) Queue(new HostCommand.FocusHost(shell));
     }
 
-    /// <summary>
-    /// ブラウザのタブを開く。中身の WebView2 は初期化を遅らせてあるので、
-    /// 枠に並べてから起こす。
-    /// </summary>
-    private void OpenBrowserTab()
-    {
-        ShowOverlay(new BrowserTabViewModel(_state, _state.Browser));
-        if (!_state.Browser.IsOpen)
-        {
-            _state.Browser.IsOpen = true;
-            Settings.BrowserVisible = true;
-            _services.SaveSettings();
-        }
-        _state.Browser.RequestInitialize();
-    }
-
-    /// <summary>次の起動で開き直すかどうかの記憶だけを落とす。</summary>
-    private void DeactivateBrowser()
-    {
-        if (!_state.Browser.IsOpen) return;
-        _state.Browser.IsOpen = false;
-        Settings.BrowserVisible = false;
-        _services.SaveSettings();
-    }
-
     // ---- 文字サイズ -----------------------------------------------------------------
 
     /// <summary>Ctrl＋ホイール・Ctrl＋＋／－で、文字の大きさを選択肢 1 つぶん動かす。動かす値は表示の設定の
-    /// 「文字の大きさ」そのもの。設定の再適用（ApplySettings）は通さない。
-    /// あちらは Heksa フォントをファイルから読み直すため、ホイールの連打で毎回走らせるには重い。</summary>
+    /// 「文字の大きさ」そのもの。</summary>
     private void ZoomFont(int steps)
     {
         var scale = TextStyles.StepScale(Settings.FontScale, Settings.Density, steps);
@@ -877,7 +599,7 @@ public sealed partial class AppMediator
         ApplyDisplayState();
     }
 
-    /// <summary>表示の設定を共有の状態（FontScaleState）へ写す。旧版の settings.json は倍率の範囲が広いので、ここで丸める。</summary>
+    /// <summary>表示の設定を共有の状態（FontScaleState）へ写す。手で書き換えた settings.json は範囲外の倍率を持ちうるので、ここで丸める。</summary>
     private void ApplyDisplayState()
     {
         var display = FontScaleState.Instance;
@@ -885,7 +607,6 @@ public sealed partial class AppMediator
         display.Scale = Math.Clamp(Settings.FontScale, TextStyles.MinScale, TextStyles.MaxScale);
         display.UiScale = Math.Clamp(Settings.UiScale, TextStyles.MinScale, TextStyles.MaxScale);
         display.UiFont = UiFonts.Compose(Settings.UiFontFamily, Strings.Meta_UIFontFamily);
-        _state.RaiseSettingsChanged();
     }
 
     // ---- 窓 -----------------------------------------------------------------------
@@ -898,12 +619,9 @@ public sealed partial class AppMediator
             case HostRole.Shell:
                 _shellHostId = hostId;
                 if (intent.Payload is WindowBounds bounds) _shellBounds = bounds;
-                if (Doc == DocPhase.Dirty || HasUnwrittenChangelog)
+                if (Doc == DocPhase.Dirty && _layout.Overlays.FirstOrDefault(vm => UnsavedMessageOf(vm) is not null) is { } unsaved)
                 {
-                    var message = Doc == DocPhase.Dirty ? Strings.App_UnsavedCloseMessage : Strings.App_UnwrittenChangelogMessage;
-                    Confirm(Strings.App_UnsavedCloseTitle, string.Format(message, _state.DictionaryName),
-                        // 保存に失敗した・保存先の選択をやめた場合は、書きかけを失わないよう終了しない。
-                        (Strings.App_SaveAndExit, false, () => { Save(false); if (Doc != DocPhase.Dirty && !HasUnwrittenChangelog) BeginClosing(); }),
+                    Confirm(Strings.App_UnsavedCloseTitle, string.Format(Strings.App_UnsavedCloseMessage, unsaved.Title),
                         (Strings.App_ExitWithoutSaving, true, BeginClosing),
                         (Strings.Common_KeepEditing, false, null));
                 }
@@ -913,9 +631,9 @@ public sealed partial class AppMediator
             case HostRole.Floating:
                 if (hostId is { } id && _layout.FloatById(id) is { } host)
                 {
-                    // 手で閉じた独立ウィンドウ。中のタブは閉じ、閉じられない据え置きのタブ（検索・単語詳細）は
+                    // 手で閉じた独立ウィンドウ。中のタブは閉じ、閉じられない据え置きのタブ（ホーム）は
                     // 本体へ引き取る。位置の記憶ごと浮き枠を落とす（窓は裁定の最後に閉じる）。
-                    // 中に書きかけのエディタがあれば、窓ごと捨ててよいかを先に確かめる。
+                    // 中に書きかけの画面があれば、窓ごと捨ててよいかを先に確かめる。
                     var dirty = host.Items.FirstOrDefault(vm => UnsavedMessageOf(vm) is not null);
                     void CloseFloat()
                     {
@@ -931,16 +649,6 @@ public sealed partial class AppMediator
 
             case HostRole.Settings:
                 RequestCloseSettings(hostId);
-                break;
-
-            case HostRole.Stream:
-                _streamOpen = false;
-                Queue(new HostCommand.ToggleStream(false));
-                break;
-
-            case HostRole.Count:
-                _countOpen = false;
-                Queue(new HostCommand.ToggleCount(false));
                 break;
         }
     }
@@ -976,8 +684,6 @@ public sealed partial class AppMediator
         _closing = true;
         foreach (var host in _shownFloats) Queue(new HostCommand.CloseHost(host.Id));
         _shownFloats.Clear();
-        if (_streamOpen) Queue(new HostCommand.ToggleStream(false));
-        if (_countOpen) Queue(new HostCommand.ToggleCount(false));
         if (_settingsHostId is { } settings) Queue(new HostCommand.CloseHost(settings));
         if (_shellHostId is { } shell) Queue(new HostCommand.CloseHost(shell));
     }
@@ -992,7 +698,7 @@ public sealed partial class AppMediator
             if (_settingsHostId is { } open) Queue(new HostCommand.FocusHost(open));
             return;
         }
-        var form = new SettingsViewModel(Settings, _doc, Choices.Current.Relations, _services.HasGitHubToken);
+        var form = new SettingsViewModel(Settings);
         form.Display.Changed += () => ApplyDisplaySettings(form.Display);
         _settingsState = form;
         Queue(new HostCommand.OpenSettings(_settingsState));
@@ -1022,99 +728,18 @@ public sealed partial class AppMediator
 
     private void ApplySettingsForm(SettingsViewModel form, Guid? hostId)
     {
-        // トークンも［適用］でまとめて反映する。保存できなければ、入力を残したまま画面を閉じずに止める。
-        if (form.DeleteGitHubToken) _services.DeleteGitHubToken();
-        if (form.CanSaveGitHubToken)
-        {
-            try
-            {
-                _services.SaveGitHubToken(form.GitHubTokenInput);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                form.GitHubTokenStatus = string.Format(Strings.Settings_TokenSaveFailed, ex.Message);
-                form.HasGitHubToken = _services.HasGitHubToken;
-                form.DeleteGitHubToken = false;
-                return;
-            }
-        }
-
         var s = Settings;
         s.Language = form.Language;
-        s.SortOrder = string.IsNullOrWhiteSpace(form.SortOrder) ? TextProcessor.DefaultSortOrder : form.SortOrder;
-
-        s.AutoSave = form.AutoSave;
         s.Theme = form.Theme;
         s.WindowWidth = Math.Max(form.WindowWidth, MinWindowWidth);
         s.WindowHeight = Math.Max(form.WindowHeight, MinWindowHeight);
-        s.HeksaEnabled = form.HeksaEnabled;
-        s.HeksaFontSource = form.HeksaFontSource;
-        s.HeksaFontPath = string.IsNullOrWhiteSpace(form.HeksaFontPath) ? null : form.HeksaFontPath;
-        s.HeksaFontName = string.IsNullOrWhiteSpace(form.HeksaFontName) ? null : form.HeksaFontName;
-
-        s.Mode = form.Mode;
-        s.GitHubOwner = string.IsNullOrWhiteSpace(form.GitHubOwner) ? null : form.GitHubOwner.Trim();
-        s.GitHubRepo = string.IsNullOrWhiteSpace(form.GitHubRepo) ? null : form.GitHubRepo.Trim();
-        s.GitHubBranch = string.IsNullOrWhiteSpace(form.GitHubBranch) ? "main" : form.GitHubBranch.Trim();
-        s.GitHubJsonPath = string.IsNullOrWhiteSpace(form.GitHubJsonPath) ? null : form.GitHubJsonPath.Trim();
-        s.GitHubChangelogPath = string.IsNullOrWhiteSpace(form.GitHubChangelogPath) ? null : form.GitHubChangelogPath.Trim();
-
-        var map = new Dictionary<string, string>();
-        foreach (var line in form.ReciprocalText.Split('\n'))
-        {
-            var t = line.Trim();
-            if (t.Length == 0) continue;
-            var i = t.IndexOf('=');
-            if (i <= 0) continue;
-            map[t[..i].Trim()] = t[(i + 1)..].Trim();
-        }
-        // 対照表だけは choices.json 側の持ち物なので、設定の保存とは別に書き戻す。空なら書き戻さない。
-        if (map.Count > 0) _services.SaveRelations(map);
-
-        s.StreamBackground = form.StreamBackground;
-        s.StreamFontScale = Math.Clamp(form.StreamFontScale, 1.0, 6.0);
-        s.StreamWindowTopmost = form.StreamTopmost;
-        s.StreamShowTranslations = form.StreamShowTranslations;
-        s.StreamShowContents = form.StreamShowContents;
-
-        s.BrowserVisible = form.BrowserVisible;
-        s.BrowserStartUrl = string.IsNullOrWhiteSpace(form.BrowserStartUrl) ? "" : form.BrowserStartUrl.Trim();
-
-        // 句読点と無視パターンは設定ではなく辞書データ（zpdicOnline）の持ち物。変えたときだけ書き込み、
-        // 未保存として扱う（書き込んだまま未保存にしないと、終了時に確認なしで失われる）。
-        // 変えていなければ触らない。書き直すだけで、無かったキーや配列の区切り方が変わって差分が出るため。
-        // 比べる段では zpdicOnline を作らずに読む（ZpdicOnline は無ければ空の入れ物を足すので、それだけで差分になる）。
-        var docChanged = false;
-        if (_doc is { } doc)
-        {
-            var z = doc.Root["zpdicOnline"] as JsonObject;
-            var oldPunctuations = string.Concat((z?["punctuations"] as JsonArray)?.Select(n => n?.GetValue<string>() ?? "") ?? Array.Empty<string>());
-            var oldIgnored = z?["ignoredPattern"]?.GetValue<string>() ?? "";
-            var punctuationsChanged = form.Punctuations != oldPunctuations;
-            var ignoredChanged = form.IgnoredPattern != oldIgnored;
-            docChanged = punctuationsChanged || ignoredChanged;
-            if (docChanged)
-            {
-                Undoable(() => Strings.Undo_EditDictionarySettings, () =>
-                {
-                    if (punctuationsChanged)
-                        doc.ZpdicOnline["punctuations"] = new JsonArray(form.Punctuations.Select(c => (JsonNode)JsonValue.Create(c.ToString())!).ToArray());
-                    if (ignoredChanged) doc.ZpdicOnline["ignoredPattern"] = form.IgnoredPattern;
-                });
-            }
-        }
-
         _services.SaveSettings();
-        ApplySettings();
-        RebuildIndex();
-        // 配信用ウィンドウは設定から背景色などを読むので張り直させる。本体の窓は、最大化中は
-        // Width/Height を上書きすると元に戻したときの大きさが狂うため、通常時だけ大きさを反映する。
-        Queue(new HostCommand.RefreshStreamHosts());
+
+        // 本体の窓は、最大化中に Width/Height を上書きすると元に戻したときの大きさが狂うため、通常時だけ大きさを反映する。
         var normal = _shellWindowState == WindowState.Normal;
         Queue(new HostCommand.ApplyShellSize(
             normal ? s.WindowWidth : double.NaN, normal ? s.WindowHeight : double.NaN));
-        if (docChanged) MarkDirty(Strings.Settings_AppliedStatus);
-        else SetSuccess(Strings.Settings_AppliedStatus);
+        SetSuccess(Strings.Settings_AppliedStatus);
         CloseSettings(hostId);
     }
 
@@ -1122,68 +747,35 @@ public sealed partial class AppMediator
 
     // メニューバーの並びと中身は ZasDesignSystem rules.md「パソコンのソフトにはメニューバーを設ける」に従う
     // （ファイル・編集・表示・ソフト固有［ツール・ウィンドウ］・設定・ヘルプ）。
-    // 選ぶとさらに入力を求める項目（ファイルダイアログ・エディタ・コミットメッセージ）にだけ Ellipsis を付ける。
+    // 選ぶとさらに入力を求める項目（設定の窓）にだけ Ellipsis を付ける。
 
-    public IReadOnlyList<MenuActionSpec> BuildFileMenu()
+    public IReadOnlyList<MenuActionSpec> BuildFileMenu() => new[]
     {
-        var github = Settings.Mode == EditMode.GitHub;
-        return new[]
-        {
-            new MenuActionSpec(Strings.Menu_Open, "", IntentKind.OpenDictionaryRequested, null, CanExecute(AppCommand.Open), false, true,
-                Shortcut: "Ctrl+O", AccessKey: 'O', Ellipsis: true),
-            new MenuActionSpec(Strings.Menu_NewDictionary, "", IntentKind.NewDictionaryRequested, null, CanExecute(AppCommand.NewDictionary), false, true,
-                AccessKey: 'N'),
-            new MenuActionSpec(Strings.Menu_Save, "", IntentKind.SaveRequested, null, CanExecute(AppCommand.Save), true, true,
-                Shortcut: "Ctrl+S", AccessKey: 'S'),
-            new MenuActionSpec(Strings.Menu_SaveAs, "", IntentKind.SaveAsRequested, null, CanExecute(AppCommand.SaveAs), false, true,
-                Shortcut: "Ctrl+Shift+S", AccessKey: 'A', Ellipsis: true),
-            new MenuActionSpec(Strings.GitHub_LoadButton, "", IntentKind.GitHubLoadRequested, null, CanExecute(AppCommand.GitHubLoad), false, github,
-                AccessKey: 'L', GroupStart: true),
-            new MenuActionSpec(Strings.GitHub_CommitButton, "", IntentKind.GitHubCommitRequested, null, CanExecute(AppCommand.GitHubCommit), false, github,
-                AccessKey: 'C', Ellipsis: true),
-            // 終了は本体の × と同じ入口（未保存の確認を通る）。窓の大きさは WindowBoundsChanged で控えてある。
-            new MenuActionSpec(Strings.Menu_Exit, "", IntentKind.WindowCloseRequested, null, true, false, true,
-                Shortcut: "Alt+F4", AccessKey: 'X', GroupStart: true),
-        };
-    }
+        // 終了は本体の × と同じ入口（未保存の確認を通る）。窓の大きさは WindowBoundsChanged で控えてある。
+        new MenuActionSpec(Strings.Menu_Exit, "", IntentKind.WindowCloseRequested, null, true, false, true,
+            Shortcut: "Alt+F4", AccessKey: 'X'),
+    };
 
     public IReadOnlyList<MenuActionSpec> BuildViewMenu() => new[]
     {
+        Screen(Strings.Home_Title, AppCommand.ShowHome, 'H'),
         new MenuActionSpec(Strings.Display_Title, "", IntentKind.OpenScreenRequested, AppCommand.ShowDisplaySettings,
-            CanExecute(AppCommand.ShowDisplaySettings), false, true, AccessKey: 'D', Ellipsis: true),
+            CanExecute(AppCommand.ShowDisplaySettings), false, true, AccessKey: 'D', Ellipsis: true, GroupStart: true),
         // Ctrl＋ホイールは画面上に手掛かりが無いので、同じ操作をここにも置く。
         new MenuActionSpec(Strings.Menu_ZoomIn, "", IntentKind.ZoomFontRequested, 1, true, false, true,
             Shortcut: "Ctrl++", AccessKey: 'I'),
         new MenuActionSpec(Strings.Menu_ZoomOut, "", IntentKind.ZoomFontRequested, -1, true, false, true,
             Shortcut: "Ctrl+-", AccessKey: 'O'),
-        new MenuActionSpec(Strings.Browser_Title, "", IntentKind.OpenScreenRequested, AppCommand.ShowBrowser,
-            CanExecute(AppCommand.ShowBrowser), false, true, AccessKey: 'B', GroupStart: true),
     };
 
-    /// <summary>統計・凡例・更新履歴・方言変換・IPA→綴りは、常設のタブ枠を割かないよう独立ウィンドウで開く。
-    /// すでに開いていれば作り直さず、そのタブを表に出すだけ（項目はグレーアウトさせない）。</summary>
-    public IReadOnlyList<MenuActionSpec> BuildToolsMenu() => new[]
-    {
-        new MenuActionSpec(Strings.Examples_Title, "", IntentKind.ShowExamplesRequested, null, CanExecute(AppCommand.ShowExamples), false, true,
-            AccessKey: 'E'),
-        Tool(Strings.Dialect_Title, AppCommand.ShowDialectTool, 'D'),
-        Tool(Strings.Ipa_Title, AppCommand.ShowIpaTool, 'I'),
-        Tool(Strings.Stats_Title, AppCommand.ShowStats, 'S'),
-        Tool(Strings.Legend_Title, AppCommand.ShowLegend, 'L'),
-        Tool(Strings.Changelog_Title, AppCommand.ShowChangelog, 'H'),
-    };
-
-    private MenuActionSpec Tool(string header, AppCommand command, char accessKey)
+    private MenuActionSpec Screen(string header, AppCommand command, char accessKey)
         => new(header, "", IntentKind.OpenScreenRequested, command, CanExecute(command), false, true, AccessKey: accessKey);
 
-    /// <summary>配信用の独立ウィンドウ。開いているものは「閉じる」に変えて出す。</summary>
-    public IReadOnlyList<MenuActionSpec> BuildWindowMenu() => new[]
-    {
-        new MenuActionSpec(_streamOpen ? Strings.Window_StreamMenuClose : Strings.Window_StreamMenuOpen,
-            Strings.Window_StreamMenuTooltip, IntentKind.StreamWindowToggleRequested, null, true, false, true, AccessKey: 'W'),
-        new MenuActionSpec(_countOpen ? Strings.Window_CountMenuClose : Strings.Window_CountMenuOpen,
-            Strings.Window_CountMenuTooltip, IntentKind.CountWindowToggleRequested, null, true, false, true, AccessKey: 'C'),
-    };
+    /// <summary>開いている画面の一覧。選ぶとそのタブを表に出し、いる窓を前に出す。
+    /// アクセスキーは並び順の数字（Windows の「ウィンドウ」メニューの慣習）で、10 枚目からは付けない。</summary>
+    public IReadOnlyList<MenuActionSpec> BuildWindowMenu()
+        => _layout.Overlays.Select((vm, i) => new MenuActionSpec(vm.Title, "", IntentKind.FocusScreenRequested, vm,
+            Shell == ShellPhase.Normal, false, true, AccessKey: i < 9 ? (char)('1' + i) : ' ')).ToList();
 
     public IReadOnlyList<MenuActionSpec> BuildSettingsMenu() => new[]
     {
@@ -1193,23 +785,9 @@ public sealed partial class AppMediator
 
     public IReadOnlyList<MenuActionSpec> BuildHelpMenu() => new[]
     {
-        new MenuActionSpec(Strings.Menu_Usage, "", IntentKind.OpenScreenRequested, AppCommand.ShowUsage, CanExecute(AppCommand.ShowUsage), false, true,
-            AccessKey: 'U'),
         new MenuActionSpec(Strings.Menu_About, "", IntentKind.OpenScreenRequested, AppCommand.ShowAbout, CanExecute(AppCommand.ShowAbout), false, true,
             AccessKey: 'A'),
     };
-
-    /// <summary>一覧の行の ︙。その行の単語に効く編集・複製・削除。</summary>
-    public IReadOnlyList<MenuActionSpec> BuildRowMenu(object? rowItem)
-    {
-        if (rowItem is not Word w) return Array.Empty<MenuActionSpec>();
-        return new[]
-        {
-            new MenuActionSpec(Strings.Common_Edit, "", IntentKind.EditWordRequested, w, CanExecute(AppCommand.EditWord, w), false, true),
-            new MenuActionSpec(Strings.Common_Duplicate, "", IntentKind.DuplicateWordRequested, w, CanExecute(AppCommand.DuplicateWord, w), false, true),
-            new MenuActionSpec(Strings.Common_Delete, "", IntentKind.DeleteWordRequested, w, CanExecute(AppCommand.DeleteWord, w), false, true),
-        };
-    }
 }
 
 /// <summary>

@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Windows;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -192,53 +191,29 @@ public partial class MainWindow : Window, IUiHost
     }
 
     // ショートカットは子の画面が使わなかったキーだけを拾う（Preview ではなく KeyDown）。
-    // 単語エディタの Ctrl+Enter（保存）や、検索欄・一覧の素の Enter が先に処理される。
+    // 入力欄が自分で処理するキー（文字入力や Enter）は先にそちらで処理される。
     private void OnShortcutKeyDown(object sender, KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
-        IntentKind? kind = Keyboard.Modifiers switch
+        var zoom = Keyboard.Modifiers switch
         {
             ModifierKeys.Control => key switch
             {
-                Key.O => IntentKind.OpenDictionaryRequested,
-                Key.S => IntentKind.SaveRequested,
-                // どちらも検索欄の文字列を見出し語の初期値にして単語エディタを開く
-                Key.Enter or Key.N => IntentKind.NewWordRequested,
-                Key.E => IntentKind.EditWordRequested,
-                Key.D => IntentKind.DuplicateWordRequested,
-                Key.Z => IntentKind.UndoRequested,
-                Key.Y => IntentKind.RedoRequested,
-                Key.F => IntentKind.FocusQueryBoxRequested,
-                Key.OemPlus or Key.Add or Key.OemMinus or Key.Subtract => IntentKind.ZoomFontRequested,
-                _ => null,
+                Key.OemPlus or Key.Add => 1,
+                Key.OemMinus or Key.Subtract => -1,
+                _ => 0,
             },
-            ModifierKeys.Control | ModifierKeys.Shift => key switch
-            {
-                Key.S => IntentKind.SaveAsRequested,
-                Key.Z => IntentKind.RedoRequested,
-                // 日本語配列の「＋」は Shift＋「;」で打つので、Shift 付きでも拡大として受ける。
-                Key.OemPlus => IntentKind.ZoomFontRequested,
-                _ => null,
-            },
-            _ => null,
+            // 日本語配列の「＋」は Shift＋「;」で打つので、Shift 付きでも拡大として受ける。
+            ModifierKeys.Control | ModifierKeys.Shift when key == Key.OemPlus => 1,
+            _ => 0,
         };
-        if (kind == IntentKind.ZoomFontRequested)
-        {
-            this.RaiseIntent(IntentKind.ZoomFontRequested, key is Key.OemMinus or Key.Subtract ? -1 : 1);
-            e.Handled = true;
-            return;
-        }
-        // 入力欄の中では、取り消しは入力欄自身の打ち間違いの取り消しに任せる。入力欄に戻せる履歴が
-        // 無いときもキーはここまで届くが、辞書を戻すと打っている本人には何が戻ったか分からない。
-        if (kind is IntentKind.UndoRequested or IntentKind.RedoRequested && Keyboard.FocusedElement is TextBoxBase { IsReadOnly: false }) return;
-        if (kind is not { } intent) return;
-        this.RaiseIntent(intent);
+        if (zoom == 0) return;
+        this.RaiseIntent(IntentKind.ZoomFontRequested, zoom);
         e.Handled = true;
     }
 
     // Ctrl＋ホイールで文字サイズを増減する。Preview（＝ウィンドウが最初に見る段）で拾って畳むので、
     // ホイールを食う一覧・本文（ScrollViewer や選択できる本文）の上でも同じように効く。
-    // ブラウザのタブ（WebView2）は別 HWND なのでここには届かず、WebView2 自身の拡大縮小が働く。
     private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
         if (Keyboard.Modifiers != ModifierKeys.Control || e.Delta == 0) return;

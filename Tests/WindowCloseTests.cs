@@ -1,6 +1,5 @@
 using System.Windows;
 using ZasWpfTemplate.Mediator;
-using ZasWpfTemplate.Presenters;
 using ZasWpfTemplate.Root;
 using ZasWpfTemplate.ViewModels;
 using ZasWpfTemplate.Views;
@@ -18,34 +17,30 @@ public class WindowCloseTests
     {
         public IUiHost OpenFloating(DockFloat host) => throw new NotSupportedException();
         public IUiHost OpenSettings(SettingsViewModel state) => throw new NotSupportedException();
-        public IUiHost OpenStream() => throw new NotSupportedException();
-        public IUiHost OpenCount() => throw new NotSupportedException();
         public void Close(IUiHost host) => host.CloseFromRoot();
     }
 
     // 窓の XAML が App.xaml のリソースを参照するので、App を持つスレッドで走らせる。
     [Fact]
-    public void UserClosingStreamAndCountWindows_ClosesWithoutThrowing() => AppThread.Run(() =>
+    public void UserClosingSettingsWindow_ClosesWithoutThrowing() => AppThread.Run(() =>
     {
         var services = new StubServices();
         var state = new MainViewModel(services.Settings, () => { });
         var root = AppRoot.Initialize(new AppMediator(services, state, state.Layout));
         root.HostFactory = new PassThroughFactory();
 
-        foreach (var window in new Window[] { new StreamWindow(new StreamViewState()), new CountWindow(new StreamViewState()) })
-        {
-            var closed = false;
-            window.Closed += (_, _) => closed = true;
-            window.ShowActivated = false;
-            window.Left = -10000;
-            window.Top = -10000;
-            window.Show();
-            Assert.Contains((IUiHost)window, root.Hosts);
+        var window = new SettingsWindow(new SettingsViewModel(services.Settings));
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        window.ShowActivated = false;
+        window.Left = -10000;
+        window.Top = -10000;
+        window.Show();
+        Assert.Contains((IUiHost)window, root.Hosts);
 
-            window.Close();
+        window.Close();
 
-            Assert.True(closed, window.GetType().Name);
-            Assert.DoesNotContain((IUiHost)window, root.Hosts);
-        }
+        Assert.True(closed);
+        Assert.DoesNotContain((IUiHost)window, root.Hosts);
     });
 }

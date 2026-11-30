@@ -3,7 +3,7 @@ using ZasWpfTemplate.ViewModels;
 
 namespace ZasWpfTemplate.Root;
 
-public enum HostRole { Shell, Floating, Settings, Stream, Count }
+public enum HostRole { Shell, Floating, Settings }
 
 /// <summary>
 /// Root 配下に置かれるウィンドウ。WPF は Window ごとに Visual Tree が分かれるため、
@@ -44,29 +44,19 @@ public abstract record HostCommand
     public sealed record CloseHost(Guid HostId) : HostCommand;
     public sealed record FocusHost(Guid HostId) : HostCommand;
     public sealed record OpenSettings(SettingsViewModel State) : HostCommand;
-    public sealed record ToggleStream(bool Open) : HostCommand;
-    public sealed record ToggleCount(bool Open) : HostCommand;
     /// <summary>Width / Height が NaN なら大きさは変えない。Maximize は起動時の復元で最大化するときだけ真。</summary>
     public sealed record ApplyShellSize(double Width, double Height, bool Maximize = false) : HostCommand;
     public sealed record ShowDragGhost(string Title, Point AtDip) : HostCommand;
     public sealed record HideDragGhost : HostCommand;
     /// <summary>開いている一覧（DropDown / MenuButton）を畳む。</summary>
     public sealed record ClosePopupLayer : HostCommand;
-    /// <summary>検索欄 ⇄ 結果一覧のフォーカス移動。WPF の API 制約で View にしか実行できない。</summary>
-    public sealed record MoveFocus(FocusTarget Target) : HostCommand;
-    /// <summary>配信用ウィンドウの設定（背景色・倍率・最前面）を張り直す。</summary>
-    public sealed record RefreshStreamHosts : HostCommand;
     /// <summary>ステータス文言が変わったことを一瞬光らせて知らせる（Storyboard の再生）。失敗なら光らせる色を変える。</summary>
     public sealed record FlashStatus(StatusSemantic Semantic) : HostCommand;
 }
-
-public enum FocusTarget { QueryBox, ResultList, WordEditForm }
 
 public interface IHostFactory
 {
     IUiHost OpenFloating(DockFloat host);
     IUiHost OpenSettings(SettingsViewModel state);
-    IUiHost OpenStream();
-    IUiHost OpenCount();
     void Close(IUiHost host);
 }

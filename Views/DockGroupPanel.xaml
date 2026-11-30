@@ -28,7 +28,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:OverlayViewModel}">
-                                <!-- 据え置きのタブ（検索・単語詳細）は運べるが閉じられない。 -->
+                                <!-- 据え置きのタブ（ホーム）は運べるが閉じられない。 -->
                                 <v:SquircleBorder MouseDown="Tab_MouseDown" Style="{StaticResource DockTab}"
                                         v:OverlayDrag.IsGrip="True">
                                     <StackPanel Orientation="Horizontal">
@@ -48,7 +48,7 @@
                 </Border>
 
                 <!-- 中身は全部そのまま置いておき、表に出ているタブだけ見せる。切り替えのたびに
-                     作り直すと、ブラウザ（WebView2）が開き直しになって見ていたページが飛ぶ。 -->
+                     作り直すと、入力途中の文字やスクロール位置が飛ぶ。 -->
                 <ItemsControl ItemsSource="{Binding Items}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>

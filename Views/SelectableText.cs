@@ -6,14 +6,14 @@ using System.Windows.Media;
 namespace ZasWpfTemplate.Views;
 
 /// <summary>
-/// 選択できる本文（<see cref="SelectableText"/> / <see cref="SelectableRichText"/>）に共通の始末。
+/// 選択できる本文（<see cref="SelectableText"/>）の始末。
 /// </summary>
 internal static class SelectableTextBehavior
 {
     /// <summary>
     /// TextBox 系は中に ScrollViewer を抱えていて、自分がスクロールできるかどうかに関わらず
     /// ホイールを食ってしまう。本文として置くぶんには自分でスクロールする必要が無いので、
-    /// 外側（単語詳細のスクロール）へ流し直す。
+    /// 外側（画面のスクロール）へ流し直す。
     /// </summary>
     public static void ForwardWheel(Control source, MouseWheelEventArgs e)
     {
@@ -45,28 +45,6 @@ public class SelectableText : TextBox
 {
     static SelectableText() =>
         DefaultStyleKeyProperty.OverrideMetadata(typeof(SelectableText), new FrameworkPropertyMetadata(typeof(SelectableText)));
-
-    protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
-    {
-        base.OnPreviewMouseWheel(e);
-        SelectableTextBehavior.ForwardWheel(this, e);
-    }
-
-    protected override void OnContextMenuOpening(ContextMenuEventArgs e)
-    {
-        base.OnContextMenuOpening(e);
-        SelectableTextBehavior.SuppressContextMenu(e);
-    }
-}
-
-/// <summary>
-/// <see cref="SelectableText"/> の書式付き版。語源欄のようにイジェール語の語幹だけ別フォントで
-/// 描く必要がある本文に使う（中身は <see cref="EtymologyText"/> が組み立てる）。
-/// </summary>
-public class SelectableRichText : RichTextBox
-{
-    static SelectableRichText() =>
-        DefaultStyleKeyProperty.OverrideMetadata(typeof(SelectableRichText), new FrameworkPropertyMetadata(typeof(SelectableRichText)));
 
     protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
     {

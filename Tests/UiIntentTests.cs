@@ -65,12 +65,12 @@ public class UiIntentTests
         var top = new Border { Child = button };
         UiIntentEventArgs? got = null;
         top.AddIntentHandler((_, e) => got = e);
-        IntentTrigger.SetOnClick(button, IntentKind.SaveRequested);
+        IntentTrigger.SetOnClick(button, IntentKind.SettingsRequested);
         IntentTrigger.SetPayload(button, "p");
 
         button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
-        Assert.Equal(IntentKind.SaveRequested, got!.Kind);
+        Assert.Equal(IntentKind.SettingsRequested, got!.Kind);
         Assert.Equal("p", got.Payload);
     });
 }

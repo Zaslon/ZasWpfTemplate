@@ -74,7 +74,6 @@ public class ThemePaletteTests
     [InlineData("PanelSurface")]
     [InlineData("Card")]
     [InlineData("OverlayCard")]
-    [InlineData("FilterCard")]
     [InlineData("DropDownPanel")]
     public void HoverOnPanel_UsesTheStageOneValue(string surfaceStyle) => AppThread.Run(() =>
     {

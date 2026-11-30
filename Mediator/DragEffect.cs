@@ -32,7 +32,6 @@ public abstract record DragEffect
     public sealed record ClearDropTarget(int LeafId) : DragEffect;
     public sealed record ShowGhost(string TabKind, Point AtDip) : DragEffect;
     public sealed record HideGhost : DragEffect;
-    public sealed record SetRowDragging(int RowIndex, bool Dragging) : DragEffect;
 
     // ---- 確定（Mediator が DockLayout の internal メソッドを呼ぶ）----
     public sealed record CommitSplit(int LeafId, SplitPreview Preview) : DragEffect;
@@ -43,8 +42,6 @@ public abstract record DragEffect
     public sealed record CommitSplitThenMove(string TabKind, int LeafId, SplitPreview Preview) : DragEffect;
     public sealed record CommitFloat(string TabKind, Point AtDip) : DragEffect;
     public sealed record CommitResize(int SplitId, double Change, double Total) : DragEffect;
-    public sealed record CommitRowOrder(int From, int To) : DragEffect;
-    public sealed record RestoreRowOrder(int To) : DragEffect;
 
     /// <summary>settings.json への書き戻し。1 つの Intent の裁定の最後に 1 回だけ出す。</summary>
     public sealed record Persist : DragEffect;

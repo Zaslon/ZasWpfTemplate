@@ -121,31 +121,17 @@ public sealed class AppRoot
             case HostCommand.OpenSettings settings:
                 HostFactory?.OpenSettings(settings.State);
                 break;
-            case HostCommand.ToggleStream stream:
-                Toggle(HostRole.Stream, stream.Open, () => HostFactory?.OpenStream());
-                break;
-            case HostCommand.ToggleCount count:
-                Toggle(HostRole.Count, count.Open, () => HostFactory?.OpenCount());
-                break;
             case HostCommand.ClosePopupLayer:
                 var popup = _openPopup;
                 _openPopup = null;
                 popup?.Close();
                 break;
             case HostCommand.ApplyShellSize or HostCommand.ShowDragGhost or HostCommand.HideDragGhost
-                or HostCommand.MoveFocus or HostCommand.RefreshStreamHosts
                 or HostCommand.FlashStatus:
                 ViewCommandIssued?.Invoke(command);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(command), command, null);
         }
-    }
-
-    private void Toggle(HostRole role, bool open, Action openHost)
-    {
-        var existing = _hosts.FirstOrDefault(h => h.Role == role);
-        if (open && existing is null) openHost();
-        else if (!open && existing is not null) HostFactory?.Close(existing);
     }
 }

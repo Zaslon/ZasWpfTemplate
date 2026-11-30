@@ -10,15 +10,11 @@ public class AppRootTests
 {
     private sealed class SpyFactory : IHostFactory
     {
-        public int Streams { get; private set; }
-        public int Counts { get; private set; }
         public List<DockFloat> Floats { get; } = new();
         public List<SettingsViewModel> Settings { get; } = new();
         public List<IUiHost> Closed { get; } = new();
         public IUiHost OpenFloating(DockFloat host) { Floats.Add(host); return new StubHost(HostRole.Floating, Rect.Empty, id: host.Id); }
         public IUiHost OpenSettings(SettingsViewModel state) { Settings.Add(state); return new StubHost(HostRole.Settings, Rect.Empty); }
-        public IUiHost OpenStream() { Streams++; return new StubHost(HostRole.Stream, Rect.Empty); }
-        public IUiHost OpenCount() { Counts++; return new StubHost(HostRole.Count, Rect.Empty); }
         public void Close(IUiHost host) => Closed.Add(host);
     }
 
@@ -39,14 +35,14 @@ public class AppRootTests
     /// <summary>本体の窓を 1 つ載せ、Intent をその木から上げられるようにする。</summary>
     private static (AppRoot Root, SpyFactory Factory, Border Tree) WithShell()
     {
-        var (root, factory, _) = NewRoot();
+        var (root, factory, _, _) = NewRoot();
         var tree = new Border();
         root.Attach(new StubHost(HostRole.Shell, new Rect(0, 0, 1000, 800)), tree);
         tree.RaiseIntent(IntentKind.WindowActivated);
         return (root, factory, tree);
     }
 
-    private static (AppRoot Root, SpyFactory Factory, List<StateChange> Changes) NewRoot()
+    private static (AppRoot Root, SpyFactory Factory, List<StateChange> Changes, MainViewModel State) NewRoot()
     {
         var services = new StubServices();
         var state = new MainViewModel(services.Settings, () => { });
@@ -55,31 +51,31 @@ public class AppRootTests
         root.HostFactory = factory;
         var changes = new List<StateChange>();
         root.Mediator.Changed += changes.Add;
-        return (root, factory, changes);
+        return (root, factory, changes, state);
     }
 
     [Fact]
     public void AttachedTree_DispatchesOnceWithHostId() => Sta.Run(() =>
     {
-        var (root, factory, changes) = NewRoot();
+        var (root, factory, changes, _) = NewRoot();
         var host = new StubHost(HostRole.Shell, new Rect(0, 0, 100, 100));
         var child = new Border();
         var tree = new Border { Child = child };
         root.Attach(host, tree);
 
-        var args = new UiIntentEventArgs(IntentKind.StreamWindowToggleRequested);
+        var args = new UiIntentEventArgs(IntentKind.SettingsRequested);
         child.RaiseIntent(args);
 
         Assert.Single(changes);
         Assert.Equal(host.HostId, args.Context.HostId);
         Assert.True(args.Handled);
-        Assert.Equal(1, factory.Streams);
+        Assert.Single(factory.Settings);
     });
 
     [Fact]
     public void Detached_DoesNotDispatch() => Sta.Run(() =>
     {
-        var (root, _, changes) = NewRoot();
+        var (root, _, changes, _) = NewRoot();
         var host = new StubHost(HostRole.Shell, new Rect(0, 0, 100, 100));
         var tree = new Border();
         root.Attach(host, tree);
@@ -94,7 +90,7 @@ public class AppRootTests
     [Fact]
     public void DoubleAttach_DispatchesOnce() => Sta.Run(() =>
     {
-        var (root, _, changes) = NewRoot();
+        var (root, _, changes, _) = NewRoot();
         var host = new StubHost(HostRole.Shell, new Rect(0, 0, 100, 100));
         var tree = new Border();
         root.Attach(host, tree);
@@ -109,7 +105,7 @@ public class AppRootTests
     [Fact]
     public void HitTest_PrefersActiveFloatingThenFloatingThenShell() => Sta.Run(() =>
     {
-        var (root, _, _) = NewRoot();
+        var (root, _, _, _) = NewRoot();
         var shell = new StubHost(HostRole.Shell, new Rect(0, 0, 1000, 1000), leafId: 1);
         var inactive = new StubHost(HostRole.Floating, new Rect(100, 100, 300, 300), leafId: 2);
         var active = new StubHost(HostRole.Floating, new Rect(150, 150, 300, 300), leafId: 3, active: true);
@@ -128,38 +124,13 @@ public class AppRootTests
     [Fact]
     public void HitTest_OnWindowButOffLeaf_HasNoLeaf() => Sta.Run(() =>
     {
-        var (root, _, _) = NewRoot();
+        var (root, _, _, _) = NewRoot();
         var shell = new StubHost(HostRole.Shell, new Rect(0, 0, 1000, 1000), leafId: -1);
         root.Attach(shell, new Border());
 
         var hit = root.HitTest(new Point(10, 10));
         Assert.NotNull(hit);
         Assert.False(hit!.Value.HasLeaf);
-    });
-
-    [Fact]
-    public void ToggleStreamOff_ClosesTheStreamHost() => Sta.Run(() =>
-    {
-        var (root, factory, _) = NewRoot();
-        var shell = new StubHost(HostRole.Shell, new Rect(0, 0, 100, 100));
-        var stream = new StubHost(HostRole.Stream, new Rect(0, 0, 100, 100));
-        var tree = new Border();
-        root.Attach(shell, tree);
-        root.Attach(stream, new Border());
-
-        tree.RaiseIntent(IntentKind.StreamWindowToggleRequested);   // 開く（すでに窓があるので作らない）
-        tree.RaiseIntent(IntentKind.StreamWindowToggleRequested);   // 閉じる
-
-        Assert.Equal(0, factory.Streams);
-        Assert.Equal(new IUiHost[] { stream }, factory.Closed);
-    });
-
-    [Fact]
-    public void ToggleCount_OpensCountHost() => Sta.Run(() =>
-    {
-        var (_, factory, tree) = WithShell();
-        tree.RaiseIntent(IntentKind.CountWindowToggleRequested);
-        Assert.Equal(1, factory.Counts);
     });
 
     [Fact]
@@ -204,15 +175,18 @@ public class AppRootTests
     });
 
     [Fact]
-    public void ReopeningTool_FocusesItsWindow() => Sta.Run(() =>
+    public void ReopeningScreen_FocusesTheWindowItLivesIn() => Sta.Run(() =>
     {
-        var (root, factory, tree) = WithShell();
-        tree.RaiseIntent(IntentKind.OpenScreenRequested, AppCommand.ShowIpaTool);
-        var floating = Assert.Single(factory.Floats);
+        var (root, factory, _, state) = NewRoot();
+        var tree = new Border();
+        root.Attach(new StubHost(HostRole.Shell, new Rect(0, 0, 1000, 800)), tree);
+        root.Mediator.Start();
+        tree.RaiseIntent(IntentKind.WindowActivated);
+        var floating = state.Layout.Float(state.Layout.Overlays.OfType<HomeViewModel>().Single(), null)!;
         var window = new StubHost(HostRole.Floating, new Rect(0, 0, 100, 100), id: floating.Id);
         root.Attach(window, new Border());
 
-        tree.RaiseIntent(IntentKind.OpenScreenRequested, AppCommand.ShowIpaTool);
+        tree.RaiseIntent(IntentKind.OpenScreenRequested, AppCommand.ShowHome);
 
         Assert.Equal(1, window.Focused);
         Assert.Single(factory.Floats);
@@ -229,12 +203,12 @@ public class AppRootTests
     [Fact]
     public void ViewCommands_AreForwardedToPresenters() => Sta.Run(() =>
     {
-        var (root, _, tree) = WithShell();
+        var (root, _, _, _) = NewRoot();
         var seen = new List<HostCommand>();
         root.ViewCommandIssued += seen.Add;
 
-        tree.RaiseIntent(IntentKind.FocusQueryBoxRequested);
+        root.Mediator.Start();
 
-        Assert.Contains(new HostCommand.MoveFocus(FocusTarget.QueryBox), seen);
+        Assert.Contains(seen, c => c is HostCommand.ApplyShellSize);
     });
 }

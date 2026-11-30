@@ -46,10 +46,9 @@ public partial class App : Application
         };
         _root = AppRoot.Initialize(mediator);
         _ = new DockPresenter(mediator, state.Layout);
-        _ = new ShellPresenter(mediator, state, _root);
-        var stream = new StreamPresenter(mediator, state, _root);
+        _ = new ShellPresenter(mediator, state);
         // 窓の工場は Mediator が最初の裁定（起動時の復元）を出す前に差し込む。
-        _root.HostFactory = new WindowHostFactory(_root, stream.View);
+        _root.HostFactory = new WindowHostFactory(_root);
 
         var window = new MainWindow(state);
         MainWindow = window;
@@ -77,11 +76,10 @@ public partial class App : Application
     }
 
     /// <summary>UI 文字列の言語を確定させる。CurrentCulture（日付・数値の書式）には触れない。
-    /// Strings.Get の参照先切り替えは Strings.SetLanguage が担う（Idyerin のような ICU に無い
-    /// 自作言語コードでは CultureInfo ベースの解決ができないため。Strings.cs の説明を参照）。
-    /// CurrentUICulture / DefaultThreadCurrentUICulture 自体は EllipsisMiddle の文字整形など
-    /// 文字列引き当て以外でも参照されるので、こちらは従来どおり合わせておく
-    /// （未知のコードでも CultureInfo の生成自体は例外にならないので安全）。
+    /// Strings.Get の参照先切り替えは Strings.SetLanguage が担う（ICU に無い言語コードでも
+    /// 切り替えられるようにするため。Strings.cs の説明を参照）。
+    /// CurrentUICulture / DefaultThreadCurrentUICulture は文字列引き当て以外（WPF の既定の書式など）でも
+    /// 参照されるので合わせておく（未知のコードでも CultureInfo の生成自体は例外にならない）。
     /// 対応言語の一覧は Languages.All（Resources/Languages.cs）を参照。</summary>
     private static void ApplyLanguage(string language)
     {
@@ -100,13 +98,11 @@ public partial class App : Application
     private sealed class WindowHostFactory : IHostFactory
     {
         private readonly AppRoot _root;
-        private readonly StreamViewState _stream;
         private DragGhost? _ghost;
 
-        public WindowHostFactory(AppRoot root, StreamViewState stream)
+        public WindowHostFactory(AppRoot root)
         {
             _root = root;
-            _stream = stream;
             root.ViewCommandIssued += OnViewCommand;
         }
 
@@ -127,22 +123,6 @@ public partial class App : Application
         {
             var window = new SettingsWindow(state) { Owner = Shell };
             window.Dispatcher.BeginInvoke(() => window.ShowDialog());
-            return window;
-        }
-
-        /// <summary>単語ウィンドウ・単語数ウィンドウは Owner を持たない。OBS で個別のウィンドウ
-        /// キャプチャソースとして選べる独立した HWND にするため。</summary>
-        public IUiHost OpenStream()
-        {
-            var window = new StreamWindow(_stream);
-            window.Show();
-            return window;
-        }
-
-        public IUiHost OpenCount()
-        {
-            var window = new CountWindow(_stream);
-            window.Show();
             return window;
         }
 

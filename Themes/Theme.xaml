@@ -8,14 +8,11 @@
     <v:BoolToVisibilityConverter x:Key="BoolVis" />
     <v:EnumMatchConverter x:Key="EnumMatch" />
     <v:NullToVisibilityConverter x:Key="NullVis" />
-    <v:CountToVisibilityConverter x:Key="CountVis" />
-    <v:StringToBrushConverter x:Key="StringBrush" />
     <v:ScaleFontSizeConverter x:Key="ScaleFont" />
     <v:ScaleThicknessConverter x:Key="ScaleThickness" />
     <v:ScaleLineHeightConverter x:Key="ScaleLineHeight" />
     <v:ScaleMinSizeConverter x:Key="ScaleMinSize" />
     <v:SplitMarginConverter x:Key="SplitMargin" />
-    <v:PlainTextConverter x:Key="PlainText" />
 
     <!-- 配色は Themes/Dark.xaml（既定）と Themes/Light.xaml に分けてあり、App.xaml がこの辞書より先に読み込む。
          起動時に ThemePalette がどちらかに差し替えるので、ここに色の値を書かない。 -->
@@ -257,7 +254,7 @@
         </Style.Triggers>
     </Style>
 
-    <!-- メニュー列のなかで最もよく使う項目（単語の追加）。面で塗ると囲みの線が出て、
+    <!-- メニュー列のなかで最もよく使う項目。面で塗ると囲みの線が出て、
          枠なしに揃えたメニュー列から浮くので、文字色だけをアクセントにして段を付ける。 -->
     <Style x:Key="ToolbarAccentButton" TargetType="Button" BasedOn="{StaticResource ToolbarButton}">
         <Setter Property="Foreground" Value="{StaticResource Accent}" />
@@ -337,14 +334,11 @@
         <Setter Property="SelectionBrush" Value="{StaticResource Accent}" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <!-- 単一行の入力欄は中身を縦中央に置く。高さを明示した欄でも余白が上下に割れるようにするため。
-             複数行の入力欄は下の Trigger で上寄せへ戻す。中身が箱の中央に浮いて見えてしまうため。
-             フォールバックフォントが上端で欠けるのは、ここではなくフォント側で防ぐ（ViewModels/Mvvm.cs の
-             HeadwordFontState.FieldFamily）。WPF の行の高さは主フォントの LineSpacing だけで決まり、
-             フォールバック先が背高でも広がらないため、縦の寄せや余白では逃がしきれない。 -->
+             複数行の入力欄は下の Trigger で上寄せへ戻す。中身が箱の中央に浮いて見えてしまうため。 -->
         <Setter Property="VerticalContentAlignment" Value="Center" />
-        <!-- 入力欄の中身は UI 文字列ではなく辞書データや設定値なので、表示言語のフォントは継がせない。
-             継ぐと Idyerin 表示で主フォントが Heksa になり、日本語が字を持たないフォントから落ちて
-             行の高さが足りなくなる（欄ごとの指定は個別に上書きする。綴り欄の Heksa、英数字だけの欄の Consolas）。
+        <!-- 入力欄の中身は UI 文字列ではなく利用者のデータや設定値なので、表示言語のフォントは継がせない。
+             日本語の字を持たないフォントを UI に使う言語で継ぐと、日本語が別のフォントへ落ちる。WPF の行の高さは
+             主フォントの LineSpacing だけで決まるので、落ちた字の上端が欠ける（欄ごとの指定は個別に上書きする）。
              Consolas は色コード・トークンのように仕様上日本語が入りえない欄に限る。日本語の字を持たず
              行も低いので、パスや正規表現など日本語が混ざりうる欄に当てると同じ理由で上端が欠ける。 -->
         <Setter Property="FontFamily" Value="{x:Static res:Strings.ContentFont}" />
@@ -378,7 +372,7 @@
                                  折り返してしまい、TextTrimming が働かない。
                                  TextBlock は上の TextBox と違って自分では寄せないので、Margin で同じだけ寄せる。
                                  入力欄の中身と違って必ず UI 文字列なので、入力欄側のフォント
-                                 （URL 欄の en、綴り欄の Heksa、英数字だけの欄の Consolas）は継承させない。 -->
+                                 （英数字だけの欄の Consolas など）は継承させない。 -->
                             <TextBlock x:Name="ph" Grid.Column="1"
                                        v:LocalizedText.Text="{Binding Path=(v:Placeholder.Text), RelativeSource={RelativeSource TemplatedParent}}"
                                        FontFamily="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiFont}"
@@ -424,7 +418,7 @@
         </Style.Triggers>
     </Style>
 
-    <!-- 選択してコピーできる本文（v:SelectableText / v:SelectableRichText）。中身は読み取り専用の
+    <!-- 選択してコピーできる本文（v:SelectableText）。中身は読み取り専用の
          TextBox なので、入力欄に見えないよう枠・面・余白を落として素の文字に寄せる。
          IsTabStop を落としてあるのは、本文が Tab の巡回に割り込むと操作の順番が読めなくなるから。
          右クリックのメニューは SelectableText.cs 側で畳んである（コピーは選んで Ctrl+C）。 -->
@@ -448,21 +442,6 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type v:SelectableText}">
-                    <ScrollViewer x:Name="PART_ContentHost" Focusable="False" Margin="{TemplateBinding Padding}"
-                                  Background="{TemplateBinding Background}" />
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <Style TargetType="{x:Type v:SelectableRichText}" BasedOn="{StaticResource SelectableTextBase}">
-        <Setter Property="IsReadOnly" Value="True" />
-        <Setter Property="IsUndoEnabled" Value="False" />
-        <Setter Property="IsDocumentEnabled" Value="False" />
-        <Setter Property="SelectionBrush" Value="{StaticResource Accent}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="{x:Type v:SelectableRichText}">
                     <ScrollViewer x:Name="PART_ContentHost" Focusable="False" Margin="{TemplateBinding Padding}"
                                   Background="{TemplateBinding Background}" />
                 </ControlTemplate>
@@ -539,16 +518,6 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="10,6" />
         <Setter Property="HasDropShadow" Value="False" />
-        <!-- ツールチップの中身はこのアプリでは常に UI 文字列（Resources/Strings.*.resx）なので、
-             [en] を解けるよう一括でここに通す。文字列以外を ToolTip に入れると
-             ToString() が出るだけになるため、そうしたくなったら ContentTemplateSelector に替えること。 -->
-        <Setter Property="ContentTemplate">
-            <Setter.Value>
-                <DataTemplate>
-                    <TextBlock v:LocalizedText.Text="{Binding}" />
-                </DataTemplate>
-            </Setter.Value>
-        </Setter>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToolTip">
@@ -570,7 +539,7 @@
          （Foreground=Text）を拾ってしまうので、ダーク配色では白地に白い字になって読めなくなる。それを防ぐため、
          面も配色に合わせて塗り替える。見た目は MenuButton の一覧（DropDownPanel）と揃える。
          別の視覚ツリーなので、窓の根に掛けた UI 倍率はここで掛け直す。
-         中身は辞書データ（再変換候補）と OS の文言なので、UI のフォント（Idyerin 表示の Heksa）は使わない。
+         中身は入力中の文字列（再変換候補）と OS の文言なので、UI のフォントではなく入力欄と同じフォントで描く。
          WPF が作るメニューは非公開の派生型（EditorContextMenu / EditorMenuItem / ReconversionMenuItem）で、
          型で当てる暗黙スタイルは派生型に届かない。そのためキー付きにして、Views/EditorContextMenuStyler.cs が開くときに当てる。 -->
     <Style x:Key="EditorContextMenu" TargetType="ContextMenu">
@@ -738,7 +707,7 @@
          Content（＝タブページの中身）は論理ツリー上 TabItem の子なので、TabControl の
          表示領域に描かれていても TabItem からの継承が届く。Foreground や FontWeight を
          TabItem に置くと、選択中のページの中身まで丸ごとその色・太さになる。
-         とくに FlowDocument（凡例タブ）は自前で FontWeight を持たないため全文が太字になる。 -->
+         とくに FlowDocument は自前で FontWeight を持たないため全文が太字になる。 -->
     <Style TargetType="TabItem">
         <Setter Property="Padding" Value="14,7" />
         <Setter Property="Cursor" Value="Hand" />
@@ -991,7 +960,7 @@
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="1,1,1,0" />
         <!-- 閉じるボタンの有無に関わらず左右対称。片方だけ小さくすると、閉じるボタンの無い
-             据え置きタブ（検索・単語詳細）で文字列が右へ寄って見える。 -->
+             据え置きタブ（ホーム）で文字列が右へ寄って見える。 -->
         <Setter Property="Padding" Value="10,5,10,5" />
         <Setter Property="Margin" Value="0,0,2,0" />
         <Setter Property="TextElement.Foreground" Value="{StaticResource Muted}" />
@@ -1107,46 +1076,6 @@
         <Setter Property="FontSize" Value="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=body}" />
     </Style>
 
-    <!-- 単語詳細の節。囲みを積み重ねるとカードの縁ばかりが目に付き、本文より枠が強く出るため、
-         区切りは上辺の一本線と余白だけに留める。 -->
-    <Style x:Key="DetailSection" TargetType="Border">
-        <Setter Property="BorderBrush" Value="{StaticResource Divider}" />
-        <Setter Property="BorderThickness" Value="0,1,0,0" />
-        <Setter Property="Padding" Value="0,12,0,0" />
-        <Setter Property="Margin" Value="0,12,0,0" />
-    </Style>
-
-    <!-- 単語詳細の添え字（品詞・内容の見出し・関連の種別など）。詳細面に出る文字は
-         本文＝継承の 14 と、この 13 の 2 つだけに揃えてある。欄ごとに FontSize を直書きすると
-         訳語欄と内容欄のように大きさがずれるので、必ずこの style を経由させること。 -->
-    <Style x:Key="DetailLabel" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-        <Setter Property="FontSize" Value="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=body}" />
-    </Style>
-
-    <Style x:Key="DetailLabelText" TargetType="{x:Type v:SelectableText}" BasedOn="{StaticResource {x:Type v:SelectableText}}">
-        <Setter Property="FontSize" Value="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=body}" />
-    </Style>
-
-    <!-- 詳細面に残す数少ない見出し（行の添え字だけでは何の節か読めないもの）。
-         SectionHeading と役目は同じだが、詳細面では添え字と同じ 13 に合わせる。 -->
-    <Style x:Key="DetailSectionHeading" TargetType="TextBlock" BasedOn="{StaticResource DetailLabel}">
-        <Setter Property="Foreground" Value="{StaticResource Muted}" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Margin" Value="0,0,0,7" />
-    </Style>
-
-    <!-- 検索条件のような、面として固める小さな区切り -->
-    <Style x:Key="FilterCard" TargetType="v:SquircleBorder">
-        <Style.Resources>
-            <SolidColorBrush x:Key="RowHover" Color="{StaticResource RowHoverOnPanelColor}" />
-        </Style.Resources>
-        <Setter Property="Background" Value="{StaticResource Panel}" />
-        <Setter Property="BorderBrush" Value="{StaticResource Divider}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="12" />
-        <Setter Property="Padding" Value="12,10" />
-    </Style>
-
     <!-- プルダウン（v:DropDown）。一覧は Popup ではなくウィンドウの AdornerLayer に描くため、
          OBS のウィンドウキャプチャにも映る。DropDownPanel / DropDownList はコントロール側が
          キー名で引くので、名前を変えるときは DropDown.cs も合わせること。 -->
@@ -1174,7 +1103,7 @@
                             </Grid.ColumnDefinitions>
                             <!-- 暗黙の TextBlock スタイル（Wrap）が効くと、選んだ値が折り返して
                                  行の高さが揺れるため、どちらも 1 行に固定する。
-                                 選んだ値は辞書データ（品詞・関係名）なので、入力欄と同じく表示言語の
+                                 選んだ値は利用者のデータなので、入力欄と同じく表示言語の
                                  フォントは継がせない。案内文字（ph）は UI 文字列なのでそのまま。 -->
                             <TextBlock x:Name="txt" Grid.Column="0" Text="{TemplateBinding SelectionText}"
                                        FontFamily="{x:Static res:Strings.ContentFont}"
@@ -1261,7 +1190,7 @@
 
     <Style x:Key="DropDownList" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
         <Setter Property="Padding" Value="0" />
-        <!-- 一覧に並ぶのは辞書データ（品詞・関係名）。器は AdornerLayer なので窓の
+        <!-- 一覧に並ぶのは利用者のデータ。器は AdornerLayer なので窓の
              フォントを継いでしまう。階層メニュー（v:MenuButton）は中身が UI 文字列なので、
              同じ器でもこの Style は使わない。 -->
         <Setter Property="FontFamily" Value="{x:Static res:Strings.ContentFont}" />
@@ -1308,42 +1237,6 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{StaticResource DisabledText}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <!-- 一覧の行に付ける操作メニュー（v:MenuButton）。見た目は more_vert のアイコンボタンで、
-         中身は MenuButton の仕組みをそのまま借りる（右クリックでも同じものを開けるよう Open() を公開）。
-         アイコンだけなので、使う側で AutomationProperties.Name を付けること。 -->
-    <Style x:Key="RowMenuButton" TargetType="{x:Type v:MenuButton}">
-        <Setter Property="Foreground" Value="{StaticResource Muted}" />
-        <Setter Property="Background" Value="Transparent" />
-        <!-- 操作範囲は size-target-pointer（28）を下回らせない -->
-        <Setter Property="Width" Value="28" />
-        <Setter Property="Height" Value="28" />
-        <Setter Property="MinHeight" Value="28" />
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="SnapsToDevicePixels" Value="True" />
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="{x:Type v:MenuButton}">
-                    <v:SquircleBorder x:Name="bd" CornerRadius="8" Background="{TemplateBinding Background}">
-                        <Canvas Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Path x:Name="icon" Data="{StaticResource Icon_more_vert}" Fill="{TemplateBinding Foreground}" />
-                        </Canvas>
-                    </v:SquircleBorder>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource RowHover}" />
-                            <Setter TargetName="icon" Property="Fill" Value="{StaticResource Text}" />
-                        </Trigger>
-                        <Trigger Property="IsOpen" Value="True">
-                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource RowHover}" />
-                            <Setter TargetName="icon" Property="Fill" Value="{StaticResource Text}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

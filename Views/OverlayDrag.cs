@@ -30,15 +30,13 @@ internal sealed class DragGhost : Window
 
         var display = FontScaleState.Instance;
         var stack = new StackPanel();
-        // タブの見出しは UI 文字列（検索・設定など）なので、枠側の見出し（DockGroupPanel.xaml）と
-        // 同じく [en] を解いて描く。
         var heading = new TextBlock
         {
+            Text = title,
             FontWeight = FontWeights.SemiBold,
             FontSize = display.Size("body"),
             Foreground = Brush("Text"),
         };
-        LocalizedText.SetText(heading, title);
         stack.Children.Add(heading);
         var hint = new TextBlock
         {

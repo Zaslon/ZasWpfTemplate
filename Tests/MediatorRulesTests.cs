@@ -48,14 +48,8 @@ public class MediatorRulesTests
     public void Esc_UpperRowWins()
     {
         Assert.Equal(Esc.ClosePopupLayer, EscRouter.Resolve(true, DragPhase.AreaSplitPreview, ShellPhase.Modal, HostRole.Shell, true));
-        Assert.Equal(Esc.CancelDrag, EscRouter.Resolve(false, DragPhase.RowReordering, ShellPhase.Modal, HostRole.Shell, true));
+        Assert.Equal(Esc.CancelDrag, EscRouter.Resolve(false, DragPhase.TabReordering, ShellPhase.Modal, HostRole.Shell, true));
     }
-
-    [Theory]
-    [InlineData(HostRole.Stream)]
-    [InlineData(HostRole.Count)]
-    public void Esc_StreamAndCount_DoNothing(HostRole role)
-        => Assert.Equal(Esc.None, EscRouter.Resolve(false, DragPhase.Idle, ShellPhase.Normal, role, true));
 
     [Fact]
     public void Esc_ShellWithoutClosableTab_DoesNothing()
@@ -63,55 +57,14 @@ public class MediatorRulesTests
 
     // ---- CommandGate -------------------------------------------------------------
 
-    private static GateContext Gate(
-        ShellPhase shell = ShellPhase.Normal, DocPhase doc = DocPhase.Clean,
-        bool gitHub = true, bool busy = false, bool synced = false, bool editor = false,
-        bool selection = true, bool history = true, params string[] open)
-        => new(shell, doc, gitHub, busy, synced, editor, new HashSet<string>(open), selection, history, history);
+    private static GateContext Gate(ShellPhase shell = ShellPhase.Normal, DocPhase doc = DocPhase.Clean, params string[] open)
+        => new(shell, doc, new HashSet<string>(open));
 
     public static IEnumerable<object[]> AllCommands => Enum.GetValues<AppCommand>().Select(c => new object[] { c });
 
     [Theory]
     [MemberData(nameof(AllCommands))]
     public void Gate_MinimalContext_Enables(AppCommand command) => Assert.True(CommandGate.CanExecute(command, Gate()));
-
-    [Theory]
-    [InlineData(AppCommand.Open, "editor")]
-    [InlineData(AppCommand.NewDictionary, "editor")]
-    [InlineData(AppCommand.Save, "nodoc")]
-    [InlineData(AppCommand.SaveAs, "nodoc")]
-    [InlineData(AppCommand.GitHubLoad, "local")]
-    [InlineData(AppCommand.GitHubLoad, "editor")]
-    [InlineData(AppCommand.GitHubCommit, "local")]
-    [InlineData(AppCommand.GitHubCommit, "synced")]
-    [InlineData(AppCommand.NewWord, "WordEditViewModel")]
-    [InlineData(AppCommand.EditWord, "noselection")]
-    [InlineData(AppCommand.DuplicateWord, "WordEditViewModel")]
-    [InlineData(AppCommand.DeleteWord, "noselection")]
-    [InlineData(AppCommand.ShowBrowser, "BrowserTabViewModel")]
-    [InlineData(AppCommand.ShowExamples, "ExamplesViewModel")]
-    [InlineData(AppCommand.EditExample, "ExampleEditViewModel")]
-    [InlineData(AppCommand.Undo, "editor")]
-    [InlineData(AppCommand.Undo, "nohistory")]
-    [InlineData(AppCommand.Undo, "busy")]
-    [InlineData(AppCommand.Redo, "editor")]
-    [InlineData(AppCommand.Redo, "nohistory")]
-    // ツール類と設定はモーダル中にしか無効にならない（Gate_ModalOrClosing_DisablesEverything で見る）。
-    public void Gate_DisablingContext_Disables(AppCommand command, string why)
-    {
-        var ctx = why switch
-        {
-            "editor" => Gate(editor: true),
-            "nodoc" => Gate(doc: DocPhase.NoDocument),
-            "local" => Gate(gitHub: false),
-            "synced" => Gate(synced: true),
-            "noselection" => Gate(selection: false),
-            "nohistory" => Gate(history: false),
-            "busy" => Gate(busy: true),
-            _ => Gate(open: new[] { why }),
-        };
-        Assert.False(CommandGate.CanExecute(command, ctx));
-    }
 
     [Theory]
     [MemberData(nameof(AllCommands))]
@@ -121,28 +74,11 @@ public class MediatorRulesTests
         Assert.False(CommandGate.CanExecute(command, Gate(shell: ShellPhase.Closing)));
     }
 
-    public static IEnumerable<object[]> BusyContexts => new[]
-    {
-        new object[] { Gate(shell: ShellPhase.ModalBusy) },
-        new object[] { Gate(busy: true) },
-    };
-
-    [Theory]
-    [MemberData(nameof(BusyContexts))]
-    public void Gate_Busy_DisablesGitHubAndDictionaryOnly(GateContext busy)
-    {
-        foreach (var c in new[] { AppCommand.GitHubLoad, AppCommand.GitHubCommit, AppCommand.Open, AppCommand.NewDictionary, AppCommand.Save, AppCommand.SaveAs })
-            Assert.False(CommandGate.CanExecute(c, busy));
-        Assert.True(CommandGate.CanExecute(AppCommand.NewWord, busy));
-        Assert.True(CommandGate.CanExecute(AppCommand.ShowStats, busy));
-    }
-
     [Fact]
-    public void Gate_UnrelatedCondition_DoesNotDisable()
+    public void Gate_IsOpen_LooksUpTheKind()
     {
-        // 新しい辞書は開いていなくても作れる。保存は編集中でも止めない（差し替えではないため）。
-        Assert.True(CommandGate.CanExecute(AppCommand.NewDictionary, Gate(doc: DocPhase.NoDocument)));
-        Assert.True(CommandGate.CanExecute(AppCommand.Save, Gate(editor: true)));
+        Assert.True(CommandGate.IsOpen("HomeViewModel", Gate(open: "HomeViewModel")));
+        Assert.False(CommandGate.IsOpen("HomeViewModel", Gate()));
     }
 
     // ---- LayoutRules -------------------------------------------------------------
@@ -212,19 +148,6 @@ public class MediatorRulesTests
         Assert.False(LayoutRules.DissolveClosesHost(false, false));
     }
 
-    // ---- BrowserAddress ----------------------------------------------------------
-
-    [Theory]
-    [InlineData("", "https://www.google.com/")]
-    [InlineData("   ", "https://www.google.com/")]
-    [InlineData("http://example.com", "http://example.com")]
-    [InlineData("https://example.com/x", "https://example.com/x")]
-    [InlineData("file://C:/a.html", "file://C:/a.html")]
-    [InlineData("zasdict", "https://www.google.com/search?q=zasdict")]
-    [InlineData("動詞 変換", "https://www.google.com/search?q=%E5%8B%95%E8%A9%9E%20%E5%A4%89%E6%8F%9B")]
-    [InlineData("dict.example.com", "https://dict.example.com")]
-    public void NormalizeInput(string raw, string expected) => Assert.Equal(expected, BrowserAddress.Normalize(raw));
-
     // ---- ScreenRegistry ----------------------------------------------------------
 
     [Fact]
@@ -245,6 +168,6 @@ public class MediatorRulesTests
     public void Registry_UnknownKind_ReturnsDefault(string? kind)
     {
         var rule = ScreenRegistry.For(kind);
-        Assert.False(rule.PrefersFloating || rule.IsPinned || rule.BlocksDictionarySwap);
+        Assert.False(rule.PrefersFloating || rule.IsPinned);
     }
 }

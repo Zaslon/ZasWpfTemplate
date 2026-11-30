@@ -5,7 +5,6 @@
         xmlns:vm="clr-namespace:ZasWpfTemplate.ViewModels"
         xmlns:res="clr-namespace:ZasWpfTemplate.Resources"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="{Binding Title, Converter={StaticResource PlainText}, StringFormat={}ZasDict {0}}"
         MinWidth="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiScale, Converter={StaticResource ScaleMinSize}, ConverterParameter=w260}"
         MinHeight="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiScale, Converter={StaticResource ScaleMinSize}, ConverterParameter=h200}"
         Background="{StaticResource Ink}"
@@ -15,6 +14,13 @@
         TextOptions.TextFormattingMode="Ideal"
         UseLayoutRounding="True"
         WindowStyle="None" ResizeMode="CanResize">
+
+    <Window.Title>
+        <MultiBinding StringFormat="{}{0} {1}">
+            <Binding Source="{x:Static res:Strings.App_Name}" />
+            <Binding Path="Title" />
+        </MultiBinding>
+    </Window.Title>
 
     <!-- 本体（MainWindow）と同じく標準の枠を持たない。CaptionHeight は 0 にし、ドラッグと
          最大化トグルは Header_MouseLeftButtonDown で自前実装する。 -->

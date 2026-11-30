@@ -66,7 +66,7 @@ public class ViewSmokeTests
 
         var bar = (Panel)window.FindName("MenuBar");
         var menus = bar.Children.OfType<MenuButton>().ToList();
-        Assert.Equal(new[] { "F", "E", "V", "T", "W", "S", "H" }, menus.Select(m => m.AccessKey));
+        Assert.Equal(new[] { "F", "V", "W", "S", "H" }, menus.Select(m => m.AccessKey));
         // メニューバーは Tab の移動先に含めない。
         Assert.All(menus, m => Assert.False(m.IsTabStop));
         Assert.All(menus, m => Assert.EndsWith($"({m.AccessKey})", m.Label));
@@ -77,7 +77,7 @@ public class ViewSmokeTests
     {
         var h = new MediatorHarness();
         AppRoot.Initialize(h.M);
-        Build(() => new SettingsWindow(new SettingsViewModel(h.Services.Settings, null, new Dictionary<string, string>(), false)), 820, 760);
+        Build(() => new SettingsWindow(new SettingsViewModel(h.Services.Settings)), 820, 760);
     });
 
     // 選ばれていないタブの中身は組み立てられないので、「表示」タブを前に出した状態でも通す。
@@ -86,23 +86,30 @@ public class ViewSmokeTests
     {
         var h = new MediatorHarness();
         AppRoot.Initialize(h.M);
-        Build(() => new SettingsWindow(new SettingsViewModel(h.Services.Settings, null, new Dictionary<string, string>(), false)
+        Build(() => new SettingsWindow(new SettingsViewModel(h.Services.Settings)
         {
             IsDisplayTabSelected = true,
         }), 820, 760);
     });
 
     [Fact]
-    public void SearchPanel_RadioGroupsStopOnceForTab() => AppThread.Run(() =>
+    public void HomePanel_BuildsAndLaysOut() => AppThread.Run(() =>
+    {
+        Build(() => new HomePanel { DataContext = new HomeViewModel() }, 360, 400);
+    });
+
+    [Fact]
+    public void SettingsWindow_RadioGroupStopsOnceForTab() => AppThread.Run(() =>
     {
         var h = new MediatorHarness();
-        var panel = Build(() => new SearchPanel { DataContext = h.State }, 360, 700);
+        AppRoot.Initialize(h.M);
+        var window = Build(() => new SettingsWindow(new SettingsViewModel(h.Services.Settings)), 820, 760);
 
-        var radios = Descendants<RadioButton>(panel).ToList();
-        Assert.Equal(8, radios.Count);
-        // 2 つのグループそれぞれで、Tab で止まるのは選択中の 1 つだけ。
-        Assert.Equal(2, radios.Count(r => r.IsTabStop));
-        Assert.All(radios.Where(r => r.IsTabStop), r => Assert.True(r.IsChecked));
+        var radios = Descendants<RadioButton>((FrameworkElement)window.Content).ToList();
+        Assert.Equal(3, radios.Count);
+        // グループの中で Tab が止まるのは選択中の 1 つだけ。
+        var stop = Assert.Single(radios, r => r.IsTabStop);
+        Assert.True(stop.IsChecked);
     });
 
     private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject

@@ -395,77 +395,6 @@ public class DragTransitionsTests
         Assert.Null(DragTransitions.EdgeSplit(Big, new Point(300, 84), 48, DockSplit.MinLeafSize, 36));
     }
 
-    // ---- Row ----------------------------------------------------------------
-
-    private static DragContext RowArmed() => DragContext.Idle with
-    {
-        Phase = DragPhase.RowGripArmed, RowOriginIndex = 3, RowCurrentIndex = 3, Origin = new Point(10, 60),
-    };
-
-    [Fact]
-    public void D27_RowGripPressed_Arms()
-    {
-        var step = DragTransitions.Step(DragContext.Idle, I(IntentKind.RowGripPressed, fill: c =>
-        {
-            c.RowIndex = 3; c.LeafLocalPoint = new Point(10, 60);
-        }), Env());
-        Assert.Equal(RowArmed(), step.Next);
-        AssertFx(step);
-    }
-
-    [Fact]
-    public void D28_RowMoveBeyondThreshold_StartsReordering()
-    {
-        var below = DragTransitions.Step(RowArmed(), I(IntentKind.PointerMoved, fill: c => c.RowIndex = 3), Env(local: new Point(11, 62)));
-        Assert.Equal(DragPhase.RowGripArmed, below.Next.Phase);
-
-        var start = DragTransitions.Step(RowArmed(), I(IntentKind.PointerMoved, fill: c => c.RowIndex = 3), Env(local: new Point(10, 70)));
-        Assert.Equal(DragPhase.RowReordering, start.Next.Phase);
-        AssertFx(start, new E.SetRowDragging(3, true));
-
-        var startAndMove = DragTransitions.Step(RowArmed(), I(IntentKind.PointerMoved, fill: c => c.RowIndex = 1), Env(local: new Point(10, 20)));
-        AssertFx(startAndMove, new E.SetRowDragging(3, true), new E.CommitRowOrder(3, 1));
-        Assert.Equal(1, startAndMove.Next.RowCurrentIndex);
-    }
-
-    [Fact]
-    public void D29_RowMoveToOtherIndex_Reorders()
-    {
-        var reordering = RowArmed() with { Phase = DragPhase.RowReordering, RowCurrentIndex = 1 };
-        var step = DragTransitions.Step(reordering, I(IntentKind.PointerMoved, fill: c => c.RowIndex = 0), Env());
-        AssertFx(step, new E.CommitRowOrder(1, 0));
-        Assert.Equal(0, step.Next.RowCurrentIndex);
-
-        AssertFx(DragTransitions.Step(reordering, I(IntentKind.PointerMoved, fill: c => c.RowIndex = 1), Env()));
-    }
-
-    [Fact]
-    public void D30_RowRelease_KeepsOrder()
-    {
-        var step = DragTransitions.Step(RowArmed() with { Phase = DragPhase.RowReordering, RowCurrentIndex = 1 }, I(IntentKind.PointerReleased), Env());
-        Assert.Equal(DragPhase.Idle, step.Next.Phase);
-        AssertFx(step, new E.SetRowDragging(1, false));
-    }
-
-    [Theory]
-    [InlineData(IntentKind.CancelRequested)]
-    [InlineData(IntentKind.PointerCaptureLost)]
-    public void D31_RowCancel_RestoresOrder(IntentKind kind)
-    {
-        var step = DragTransitions.Step(RowArmed() with { Phase = DragPhase.RowReordering, RowCurrentIndex = 1 }, I(kind), Env());
-        AssertFx(step, new E.RestoreRowOrder(3), new E.SetRowDragging(3, false));
-    }
-
-    [Theory]
-    [InlineData(IntentKind.PointerReleased)]
-    [InlineData(IntentKind.CancelRequested)]
-    public void D32_RowArmedReleaseOrCancel_DoesNothing(IntentKind kind)
-    {
-        var step = DragTransitions.Step(RowArmed(), I(kind), Env());
-        Assert.Equal(DragPhase.Idle, step.Next.Phase);
-        AssertFx(step);
-    }
-
     // ---- Split --------------------------------------------------------------
 
     private static DragContext SplitDragging() => DragContext.Idle with { Phase = DragPhase.SplitGripDragging, SplitId = 5 };
@@ -521,14 +450,13 @@ public class DragTransitionsTests
     [Theory]
     [InlineData(IntentKind.AreaGripPressed)]
     [InlineData(IntentKind.TabGripPressed)]
-    [InlineData(IntentKind.RowGripPressed)]
     [InlineData(IntentKind.SplitGripPressed)]
     public void NonIdle_DoesNotStartAnotherDrag(IntentKind kind)
     {
         var current = TabArmed() with { Phase = DragPhase.TabOverLeaf, TargetLeafId = 2 };
         var step = DragTransitions.Step(current, I(kind, fill: c =>
         {
-            c.LeafId = 9; c.Corner = AreaCorner.TopLeft; c.TabKind = "Y"; c.RowIndex = 0; c.SplitId = 1;
+            c.LeafId = 9; c.Corner = AreaCorner.TopLeft; c.TabKind = "Y"; c.SplitId = 1;
         }), Env());
         Assert.Equal(current, step.Next);
         AssertFx(step);

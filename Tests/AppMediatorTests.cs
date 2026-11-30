@@ -1,263 +1,76 @@
 using System.Windows;
 using ZasWpfTemplate.Mediator;
-using ZasWpfTemplate.Models;
+using ZasWpfTemplate.Resources;
 using ZasWpfTemplate.Root;
 using ZasWpfTemplate.Services;
 using ZasWpfTemplate.ViewModels;
 
 namespace ZasWpfTemplate.Tests;
 
+/// <summary>画面の中身に依らない殻の裁定（確認ダイアログ・Esc・ドラッグ・窓・設定・メニュー）。</summary>
 public class AppMediatorTests
 {
-    private static WordEditViewModel OpenNewWordEditor(MediatorHarness h, string form)
+    /// <summary>ホームと同じ枠に閉じられるタブを 1 枚足す（ホームが 0 番、足したタブが 1 番）。</summary>
+    private static (ProbeA Probe, DockLeaf Leaf) AddProbe(MediatorHarness h)
     {
-        h.Send(IntentKind.NewWordRequested);
-        var editor = h.Open<WordEditViewModel>()!;
-        editor.Form = form;
-        return editor;
+        var probe = new ProbeA();
+        h.State.Layout.Add(probe);
+        return (probe, h.State.Layout.LeafOf(probe)!);
     }
 
-    // ---- DocPhase ---------------------------------------------------------------
-
-    [Fact]
-    public void Open_Commit_Save_MovesDocPhase()
+    private static SettingsViewModel OpenSettings(MediatorHarness h)
     {
-        var h = new MediatorHarness();
-        Assert.Equal(DocPhase.NoDocument, h.M.Doc);
-
-        h.OpenDictionary(MediatorHarness.NewWord(1, "a"));
-        Assert.Equal(DocPhase.Clean, h.M.Doc);
-
-        OpenNewWordEditor(h, "b");
-        h.Send(IntentKind.WordCommitted);
-        Assert.Equal(DocPhase.Dirty, h.M.Doc);
-        Assert.Null(h.Open<WordEditViewModel>());
-
-        h.Send(IntentKind.SaveRequested);
-        Assert.Equal(DocPhase.Clean, h.M.Doc);
-        Assert.Equal(new[] { "d.json" }, h.Services.SavedPaths);
+        h.Send(IntentKind.SettingsRequested);
+        return Assert.IsType<HostCommand.OpenSettings>(h.HostCommands.Last()).State;
     }
 
-    [Fact]
-    public void OpenFailure_ShowsConfirmAndKeepsPhase()
-    {
-        var h = new MediatorHarness();
-        h.Services.NextOpenPath = "missing.json";
-        h.Send(IntentKind.OpenDictionaryRequested);
+    private static IEnumerable<DockNodeSettings> SavedLeaves(DockNodeSettings node)
+        => node.First is { } first && node.Second is { } second
+            ? SavedLeaves(first).Concat(SavedLeaves(second))
+            : new[] { node };
 
-        Assert.Equal(DocPhase.NoDocument, h.M.Doc);
-        Assert.Equal(ShellPhase.Modal, h.M.Shell);
-        Assert.Single(h.Confirm!.Choices);
-    }
-
-    [Fact]
-    public void SaveFailure_StaysDirty_AndKeepsPendingChanges()
-    {
-        var h = new MediatorHarness();
-        h.OpenDictionary(MediatorHarness.NewWord(1, "a"));
-        OpenNewWordEditor(h, "b");
-        h.Send(IntentKind.WordCommitted);
-        h.Services.SaveFails = true;
-
-        h.Send(IntentKind.SaveRequested);
-
-        Assert.Equal(DocPhase.Dirty, h.M.Doc);
-        Assert.Single(h.M.PendingChanges);
-        Assert.Equal(ShellPhase.Modal, h.M.Shell);
-    }
-
-    [Fact]
-    public void AutoSave_SavesExactlyOncePerCommit()
-    {
-        var h = new MediatorHarness(s => s.Settings.AutoSave = true);
-        h.OpenDictionary(MediatorHarness.NewWord(1, "a"));
-        OpenNewWordEditor(h, "b");
-
-        h.Send(IntentKind.WordCommitted);
-
-        Assert.Single(h.Services.SavedPaths);
-        Assert.Equal(DocPhase.Clean, h.M.Doc);
-        // 保存が成功したときだけ更新履歴を書く。
-        Assert.Single(h.Services.Appended);
-    }
-
-    [Fact]
-    public void NoDocument_WordOperationsDoNothing()
-    {
-        var h = new MediatorHarness();
-        h.Send(IntentKind.NewWordRequested);
-        h.Send(IntentKind.DeleteWordRequested);
-        h.Send(IntentKind.WordCommitted);
-        Assert.Null(h.Open<WordEditViewModel>());
-        Assert.Equal(ShellPhase.Normal, h.M.Shell);
-    }
-
-    [Fact]
-    public void WordEditorOpen_BlocksDictionarySwap()
-    {
-        var h = new MediatorHarness();
-        h.OpenDictionary(MediatorHarness.NewWord(1, "a"));
-        Assert.True(h.M.CanExecute(AppCommand.Open));
-
-        OpenNewWordEditor(h, "b");
-
-        Assert.False(h.M.CanExecute(AppCommand.Open));
-        Assert.False(h.M.CanExecute(AppCommand.NewDictionary));
-    }
-
-    // ---- 更新履歴の集約 ---------------------------------------------------------------
-
-    [Fact]
-    public void Changelog_AddThenChange_IsOneRow()
-    {
-        var h = new MediatorHarness();
-        h.OpenDictionary();
-        OpenNewWordEditor(h, "a");
-        h.Send(IntentKind.WordCommitted);
-        var added = h.State.SelectedWord!;
-        h.Send(IntentKind.EditWordRequested, added);
-        h.Open<WordEditViewModel>()!.TagsText = "x";
-        h.Send(IntentKind.WordCommitted);
-
-        Assert.Equal(new[] { "ADD" }, h.M.PendingChanges.Select(c => c.Operation));
-    }
-
-    [Fact]
-    public void Changelog_ChangeThenChange_IsOneRow()
-    {
-        var h = new MediatorHarness();
-        var b = MediatorHarness.NewWord(1, "b");
-        h.OpenDictionary(b);
-        for (var i = 0; i < 2; i++)
-        {
-            h.Send(IntentKind.EditWordRequested, b);
-            h.Open<WordEditViewModel>()!.TagsText = $"t{i}";
-            h.Send(IntentKind.WordCommitted);
-        }
-        Assert.Equal(new[] { "CHANGE" }, h.M.PendingChanges.Select(c => c.Operation));
-    }
-
-    [Fact]
-    public void Changelog_DeleteThenChangeOfSameForm_IsTwoRows()
-    {
-        var h = new MediatorHarness();
-        var c1 = MediatorHarness.NewWord(1, "c", "one");
-        var c2 = MediatorHarness.NewWord(2, "c", "two");
-        h.OpenDictionary(c1, c2);
-
-        h.Send(IntentKind.DeleteWordRequested, c1);
-        h.Send(IntentKind.ConfirmChoiceSelected, 0);
-        h.Send(IntentKind.EditWordRequested, c2);
-        h.Open<WordEditViewModel>()!.TagsText = "x";
-        h.Send(IntentKind.WordCommitted);
-
-        Assert.Equal(new[] { "DELETE", "CHANGE" }, h.M.PendingChanges.Select(c => c.Operation));
-    }
-
-    [Fact]
-    public void Changelog_ChangesOfDifferentForms_AreTwoRows()
-    {
-        var h = new MediatorHarness();
-        var x = MediatorHarness.NewWord(1, "x");
-        var y = MediatorHarness.NewWord(2, "y");
-        h.OpenDictionary(x, y);
-        foreach (var w in new[] { x, y })
-        {
-            h.Send(IntentKind.EditWordRequested, w);
-            h.Open<WordEditViewModel>()!.TagsText = "t";
-            h.Send(IntentKind.WordCommitted);
-        }
-        Assert.Equal(new[] { "CHANGE", "CHANGE" }, h.M.PendingChanges.Select(c => c.Operation));
-    }
-
-    // ---- 単語エディタの差し替え ---------------------------------------------------------
-
-    [Fact]
-    public void RequestEditWord_SameWord_OnlyBringsToFront()
-    {
-        var h = new MediatorHarness();
-        var a = MediatorHarness.NewWord(1, "a");
-        h.OpenDictionary(a);
-        h.Send(IntentKind.EditWordRequested, a);
-        var editor = h.Open<WordEditViewModel>();
-
-        h.Send(IntentKind.EditWordRequested, a);
-
-        Assert.Same(editor, h.Open<WordEditViewModel>());
-        Assert.Single(h.State.Layout.Overlays.OfType<WordEditViewModel>());
-    }
-
-    [Fact]
-    public void RequestEditWord_UnchangedEditor_IsReplaced()
-    {
-        var h = new MediatorHarness();
-        var a = MediatorHarness.NewWord(1, "a");
-        var b = MediatorHarness.NewWord(2, "b");
-        h.OpenDictionary(a, b);
-        h.Send(IntentKind.EditWordRequested, a);
-
-        h.Send(IntentKind.EditWordRequested, b);
-
-        Assert.Same(b, h.Open<WordEditViewModel>()!.Source);
-        Assert.Equal(ShellPhase.Normal, h.M.Shell);
-    }
-
-    [Fact]
-    public void RequestEditWord_ChangedEditor_AsksFirst()
-    {
-        var h = new MediatorHarness();
-        var a = MediatorHarness.NewWord(1, "a");
-        var b = MediatorHarness.NewWord(2, "b");
-        h.OpenDictionary(a, b);
-        h.Send(IntentKind.EditWordRequested, a);
-        h.Open<WordEditViewModel>()!.TagsText = "changed";
-
-        h.Send(IntentKind.EditWordRequested, b);
-        Assert.Equal(ShellPhase.Modal, h.M.Shell);
-        Assert.Same(a, h.Open<WordEditViewModel>()!.Source);
-
-        h.Send(IntentKind.ConfirmChoiceSelected, 0);
-        Assert.Same(b, h.Open<WordEditViewModel>()!.Source);
-        Assert.Equal(ShellPhase.Normal, h.M.Shell);
-    }
-
-    // ---- ShellPhase ----------------------------------------------------------------
+    // ---- 確認ダイアログ -------------------------------------------------------------
 
     [Fact]
     public void Modal_BlocksOpeningScreens()
     {
         var h = new MediatorHarness();
-        var a = MediatorHarness.NewWord(1, "a");
-        h.OpenDictionary(a);
-        h.State.SelectedWord = a;
-        // 開けなかった旨の確認を出してモーダルにする（削除は取り消せるので確認を出さない）。
-        h.Services.NextOpenPath = "missing.json";
-        h.Send(IntentKind.OpenDictionaryRequested);
+        h.Send(IntentKind.UnhandledExceptionRaised, new InvalidOperationException("x"));
         Assert.Equal(ShellPhase.Modal, h.M.Shell);
 
-        h.Send(IntentKind.NewWordRequested);
-        Assert.Null(h.Open<WordEditViewModel>());
+        h.Send(IntentKind.OpenScreenRequested, AppCommand.ShowSettings);
+        Assert.Empty(h.HostCommands.OfType<HostCommand.OpenSettings>());
 
         h.Send(IntentKind.ModalDismissRequested);
         Assert.Equal(ShellPhase.Normal, h.M.Shell);
-        Assert.Contains(a, h.State.AllWords);
     }
 
     [Fact]
     public void Esc_DismissesModalWithoutRunningChoice()
     {
         var h = new MediatorHarness();
-        var a = MediatorHarness.NewWord(1, "a");
-        h.OpenDictionary(a);
-        h.Services.NextOpenPath = "missing.json";
-        h.Send(IntentKind.OpenDictionaryRequested);
-        Assert.Equal(ShellPhase.Modal, h.M.Shell);
+        h.Send(IntentKind.UnhandledExceptionRaised, new InvalidOperationException("x"));
 
         h.Send(IntentKind.CancelRequested);
 
         Assert.Equal(ShellPhase.Normal, h.M.Shell);
-        Assert.Contains(a, h.State.AllWords);
+        Assert.NotNull(h.Open<HomeViewModel>());
     }
+
+    [Fact]
+    public void UnhandledException_IsShownInTheOverlay()
+    {
+        var h = new MediatorHarness();
+        h.Send(IntentKind.UnhandledExceptionRaised, new InvalidOperationException("oops"));
+
+        Assert.Equal(ShellPhase.Modal, h.M.Shell);
+        Assert.Equal(Strings.Error_Title, h.Confirm!.Title);
+        Assert.Contains("oops", h.Confirm.Message);
+        // 例外の型名は利用者の役に立たないので出さない（記録には残る）。
+        Assert.DoesNotContain("InvalidOperationException", h.Confirm.Message);
+    }
+
+    // ---- 終了 ----------------------------------------------------------------------
 
     [Fact]
     public void Closing_IgnoresLaterIntents()
@@ -269,63 +82,70 @@ public class AppMediatorTests
         Assert.Contains(new HostCommand.CloseHost(h.Shell.HostId), h.HostCommands);
 
         h.HostCommands.Clear();
-        h.Send(IntentKind.StreamWindowToggleRequested);
         h.Send(IntentKind.SettingsRequested);
+        h.Send(IntentKind.OpenScreenRequested, AppCommand.ShowAbout);
         Assert.Empty(h.HostCommands);
+        Assert.Null(h.Confirm);
     }
 
     [Fact]
-    public void Close_WhenDirty_AsksThreeWays()
+    public void Closing_ClosesEveryWindowAndRemembersShellBounds()
     {
         var h = new MediatorHarness();
-        h.OpenDictionary();
-        OpenNewWordEditor(h, "a");
-        h.Send(IntentKind.WordCommitted);
+        var floating = h.State.Layout.Float(new ProbeA(), null)!;
+        h.Send(IntentKind.WindowActivated);
+        OpenSettings(h);
+        var settings = h.AddHost(HostRole.Settings);
+        h.Send(IntentKind.SettingsThemeSelected, nameof(AppTheme.Dark), from: settings);
+        h.Send(IntentKind.WindowBoundsChanged, new WindowBounds(1200, 700, true));
+        h.HostCommands.Clear();
 
-        h.Send(IntentKind.WindowCloseRequested, new WindowBounds(1000, 700, false));
-        Assert.Equal(ShellPhase.Modal, h.M.Shell);
-        Assert.Equal(3, h.Confirm!.Choices.Count);
+        h.Send(IntentKind.WindowCloseRequested);
 
-        // 「編集を続ける」
-        h.Send(IntentKind.ConfirmChoiceSelected, 2);
-        Assert.Equal(ShellPhase.Normal, h.M.Shell);
-
-        // 「保存して終了」
-        h.Send(IntentKind.WindowCloseRequested, new WindowBounds(1000, 700, false));
-        h.Send(IntentKind.ConfirmChoiceSelected, 0);
-        Assert.Equal(ShellPhase.Closing, h.M.Shell);
-        Assert.Single(h.Services.SavedPaths);
+        Assert.Equal(new HostCommand[]
+        {
+            new HostCommand.CloseHost(floating.Id), new HostCommand.CloseHost(settings.HostId), new HostCommand.CloseHost(h.Shell.HostId),
+        }, h.HostCommands.OfType<HostCommand.CloseHost>());
+        Assert.Equal((1200.0, 700.0, true), (h.Services.Settings.WindowWidth, h.Services.Settings.WindowHeight, h.Services.Settings.WindowMaximized));
     }
 
-    [Fact]
-    public void Close_SaveAndExit_WhenSaveFails_KeepsRunning()
-    {
-        var h = new MediatorHarness();
-        h.OpenDictionary();
-        OpenNewWordEditor(h, "a");
-        h.Send(IntentKind.WordCommitted);
-        h.Services.SaveFails = true;
-
-        h.Send(IntentKind.WindowCloseRequested, new WindowBounds(1000, 700, false));
-        h.Send(IntentKind.ConfirmChoiceSelected, 0);
-
-        Assert.NotEqual(ShellPhase.Closing, h.M.Shell);
-        Assert.Equal(DocPhase.Dirty, h.M.Doc);
-        Assert.DoesNotContain(new HostCommand.CloseHost(h.Shell.HostId), h.HostCommands);
-    }
+    // ---- 裁定の単位 ------------------------------------------------------------------
 
     [Fact]
     public void ChangedFiresOncePerIntent()
     {
-        var h = new MediatorHarness();
-        h.OpenDictionary(MediatorHarness.NewWord(1, "a"));
-        foreach (var kind in new[] { IntentKind.NewWordRequested, IntentKind.WordCommitted, IntentKind.SaveRequested, IntentKind.ZoomFontRequested })
+        try
         {
-            var before = h.ChangedCount;
-            h.Send(kind, kind == IntentKind.ZoomFontRequested ? 1 : null);
-            Assert.Equal(before + 1, h.ChangedCount);
+            var h = new MediatorHarness();
+            foreach (var (kind, payload) in new (IntentKind, object?)[]
+                     {
+                         (IntentKind.ZoomFontRequested, 1), (IntentKind.OpenScreenRequested, AppCommand.ShowHome),
+                         (IntentKind.SettingsRequested, null), (IntentKind.CancelRequested, null),
+                     })
+            {
+                var before = h.ChangedCount;
+                h.Send(kind, payload);
+                Assert.Equal(before + 1, h.ChangedCount);
+            }
         }
+        finally { FontScaleState.Instance.Scale = 1.0; }
     }
+
+    // 成功・情報は強調しない（ZasDesignSystem implementation/common.md「ステータスバー」：Interruption 0・1 は強調しない）。
+    [Fact]
+    public void SuccessStatus_IsShownWithoutFlashing()
+    {
+        var h = new MediatorHarness();
+        OpenSettings(h);
+        h.HostCommands.Clear();
+
+        h.Send(IntentKind.SettingsApplyRequested, from: h.AddHost(HostRole.Settings));
+
+        Assert.Equal((Strings.Settings_AppliedStatus, StatusSemantic.Success), (h.State.Status, h.State.StatusSemantic));
+        Assert.DoesNotContain(h.HostCommands, c => c is HostCommand.FlashStatus);
+    }
+
+    // ---- 文字サイズ ------------------------------------------------------------------
 
     [Fact]
     public void ZoomFont_StepsByBodySizeAndClamps()
@@ -348,11 +168,11 @@ public class AppMediatorTests
     }
 
     [Fact]
-    public void ZoomFont_PullsLegacyScaleIntoRange()
+    public void ZoomFont_PullsOutOfRangeScaleIntoRange()
     {
         try
         {
-            // 旧版は 3.0 まで許していた。上へ動かしても font-scale の上限 2.0 に収まる。
+            // 手で書き換えた settings.json の倍率でも、上へ動かすと font-scale の上限 2.0 に収まる。
             var h = new MediatorHarness(s => s.Settings.FontScale = 2.95);
             h.Send(IntentKind.ZoomFontRequested, 1);
             Assert.Equal(2.0, h.Services.Settings.FontScale);
@@ -392,16 +212,63 @@ public class AppMediatorTests
     public void Esc_InShell_ClosesLastTouchedTab_NotPinned()
     {
         var h = new MediatorHarness();
-        h.OpenDictionary(MediatorHarness.NewWord(1, "a"));
-        h.Send(IntentKind.ShowExamplesRequested);
-        Assert.NotNull(h.Open<ExamplesViewModel>());
+        AddProbe(h);
 
         h.Send(IntentKind.CancelRequested);
-        Assert.Null(h.Open<ExamplesViewModel>());
+        Assert.Null(h.Open<ProbeA>());
 
         h.Send(IntentKind.CancelRequested);
-        Assert.NotNull(h.Open<WordDetailViewModel>());
-        Assert.NotNull(h.Open<SearchViewModel>());
+        Assert.NotNull(h.Open<HomeViewModel>());
+    }
+
+    // ---- タブ ------------------------------------------------------------------------
+
+    [Fact]
+    public void TabClose_IgnoresPinnedTabs()
+    {
+        var h = new MediatorHarness();
+        var (probe, _) = AddProbe(h);
+
+        h.Send(IntentKind.TabCloseRequested, h.Open<HomeViewModel>());
+        h.Send(IntentKind.TabCloseRequested, probe);
+
+        Assert.NotNull(h.Open<HomeViewModel>());
+        Assert.Null(h.Open<ProbeA>());
+    }
+
+    [Fact]
+    public void TabSelect_AndFocusScreen()
+    {
+        var h = new MediatorHarness();
+        h.Send(IntentKind.WindowActivated);
+        var (probe, leaf) = AddProbe(h);
+        var home = h.Open<HomeViewModel>()!;
+        Assert.Same(probe, leaf.Selected);
+
+        h.Send(IntentKind.TabSelectRequested, home);
+        Assert.Same(home, leaf.Selected);
+
+        h.Send(IntentKind.FocusScreenRequested, probe);
+        Assert.Same(probe, leaf.Selected);
+        Assert.Contains(new HostCommand.FocusHost(h.Shell.HostId), h.HostCommands);
+    }
+
+    [Fact]
+    public void AreaClose_DissolvesTheLeafAndPersists()
+    {
+        var h = new MediatorHarness(s => s.Settings.Layout = new DockNodeSettings
+        {
+            Axis = "Columns",
+            First = new DockNodeSettings { Id = 1, Tabs = { nameof(ProbeA) } },
+            Second = new DockNodeSettings { Id = 2, Tabs = { nameof(HomeViewModel) } },
+        });
+        var before = h.Persists;
+
+        h.Send(IntentKind.AreaCloseRequested, fill: c => c.LeafId = 2);
+
+        Assert.Single(h.State.Layout.AllLeaves);
+        Assert.NotNull(h.Open<HomeViewModel>());   // 据え置きのタブは残る枠へ引き取る
+        Assert.Equal(before + 1, h.Persists);
     }
 
     // ---- ドラッグ ----------------------------------------------------------------------
@@ -410,15 +277,13 @@ public class AppMediatorTests
     public void TabDroppedOnSourceEdge_SplitsMovesAndPersistsOnce()
     {
         var h = new MediatorHarness();
-        h.OpenDictionary(MediatorHarness.NewWord(1, "a"));
-        h.Send(IntentKind.ShowExamplesRequested);
-        var examples = h.Open<ExamplesViewModel>()!;
-        var source = h.State.Layout.LeafOf(examples)!;
+        var (probe, source) = AddProbe(h);
         Assert.Equal(2, source.Items.Count);
+        var leavesBefore = h.State.Layout.AllLeaves.Count();
         var host = h.Shell;
         h.M.HitTester = _ => new HitLeaf(host, source.Id, new Size(600, 400), new Point(10, 200));
 
-        h.Send(IntentKind.TabGripPressed, fill: c => { c.TabKind = examples.Kind; c.LeafId = source.Id; c.LeafLocalPoint = new Point(0, 0); });
+        h.Send(IntentKind.TabGripPressed, fill: c => { c.TabKind = probe.Kind; c.LeafId = source.Id; c.LeafLocalPoint = new Point(0, 0); });
         h.Send(IntentKind.PointerMoved, fill: c => { c.LeafId = source.Id; c.LeafLocalPoint = new Point(30, 0); }, screen: new Point(10, 200));
         Assert.Equal(DragPhase.TabOverSourceEdge, h.M.Drag);
         Assert.Contains(h.Effects, e => e is DragEffect.ShowSplitPreview);
@@ -428,69 +293,46 @@ public class AppMediatorTests
 
         Assert.Equal(before + 1, h.Persists);
         Assert.Equal(DragPhase.Idle, h.M.Drag);
-        Assert.Equal(3, h.State.Layout.AllLeaves.Count());
-        Assert.NotSame(source, h.State.Layout.LeafOf(examples));
+        Assert.Equal(leavesBefore + 1, h.State.Layout.AllLeaves.Count());
+        Assert.NotSame(source, h.State.Layout.LeafOf(probe));
     }
 
     [Fact]
     public void TabDraggedAlongOwnStrip_ReordersAndPersistsOnce()
     {
         var h = new MediatorHarness();
-        h.OpenDictionary(MediatorHarness.NewWord(1, "a"));
-        h.Send(IntentKind.ShowExamplesRequested);
-        var examples = h.Open<ExamplesViewModel>()!;
-        var source = h.State.Layout.LeafOf(examples)!;
-        Assert.Equal(1, source.Items.IndexOf(examples));
+        var (probe, source) = AddProbe(h);
+        Assert.Equal(1, source.Items.IndexOf(probe));
         var host = h.Shell;
         h.M.HitTester = _ => new HitLeaf(host, source.Id, new Size(600, 400), new Point(10, 10), 36, 0);
 
-        h.Send(IntentKind.TabGripPressed, fill: c => { c.TabKind = examples.Kind; c.LeafId = source.Id; c.LeafLocalPoint = new Point(0, 0); });
+        h.Send(IntentKind.TabGripPressed, fill: c => { c.TabKind = probe.Kind; c.LeafId = source.Id; c.LeafLocalPoint = new Point(0, 0); });
         h.Send(IntentKind.PointerMoved, fill: c => { c.LeafId = source.Id; c.LeafLocalPoint = new Point(-30, 0); }, screen: new Point(10, 10));
         Assert.Equal(DragPhase.TabReordering, h.M.Drag);
-        Assert.Equal(0, source.Items.IndexOf(examples));
+        Assert.Equal(0, source.Items.IndexOf(probe));
 
         var before = h.Persists;
         h.Send(IntentKind.PointerReleased, screen: new Point(10, 10));
         Assert.Equal(before + 1, h.Persists);
-        Assert.Same(source, h.State.Layout.LeafOf(examples));
-        Assert.Equal(examples.Kind, SavedLeaves(h.Services.Settings.Layout!).Single(l => l.Id == source.Id).Tabs[0]);
+        Assert.Same(source, h.State.Layout.LeafOf(probe));
+        Assert.Equal(probe.Kind, SavedLeaves(h.Services.Settings.Layout!).Single(l => l.Id == source.Id).Tabs[0]);
     }
-
-    private static IEnumerable<DockNodeSettings> SavedLeaves(DockNodeSettings node)
-        => node.First is { } first && node.Second is { } second
-            ? SavedLeaves(first).Concat(SavedLeaves(second))
-            : new[] { node };
 
     [Fact]
     public void TabReorderCancelled_RestoresOrder()
     {
         var h = new MediatorHarness();
-        h.OpenDictionary(MediatorHarness.NewWord(1, "a"));
-        h.Send(IntentKind.ShowExamplesRequested);
-        var examples = h.Open<ExamplesViewModel>()!;
-        var source = h.State.Layout.LeafOf(examples)!;
+        var (probe, source) = AddProbe(h);
         var host = h.Shell;
         h.M.HitTester = _ => new HitLeaf(host, source.Id, new Size(600, 400), new Point(10, 10), 36, 0);
 
-        h.Send(IntentKind.TabGripPressed, fill: c => { c.TabKind = examples.Kind; c.LeafId = source.Id; c.LeafLocalPoint = new Point(0, 0); });
+        h.Send(IntentKind.TabGripPressed, fill: c => { c.TabKind = probe.Kind; c.LeafId = source.Id; c.LeafLocalPoint = new Point(0, 0); });
         h.Send(IntentKind.PointerMoved, fill: c => { c.LeafId = source.Id; c.LeafLocalPoint = new Point(-30, 0); }, screen: new Point(10, 10));
-        Assert.Equal(0, source.Items.IndexOf(examples));
+        Assert.Equal(0, source.Items.IndexOf(probe));
 
         h.Send(IntentKind.CancelRequested);
         Assert.Equal(DragPhase.Idle, h.M.Drag);
-        Assert.Equal(1, source.Items.IndexOf(examples));
-    }
-
-    [Fact]
-    public void SavedTabOrder_IsKeptWhenTabsReopen()
-    {
-        var h = new MediatorHarness(s => s.Settings.Layout = new DockNodeSettings
-        {
-            Id = 1, Tabs = { nameof(WordDetailViewModel), nameof(SearchViewModel) },
-        });
-        var leaf = Assert.Single(h.State.Layout.AllLeaves);
-        // 起動時は検索を先に開くが、覚えている並び（単語詳細が先）で差し込む。
-        Assert.Equal(new[] { nameof(WordDetailViewModel), nameof(SearchViewModel) }, leaf.Items.Select(i => i.Kind));
+        Assert.Equal(1, source.Items.IndexOf(probe));
     }
 
     [Fact]
@@ -498,13 +340,10 @@ public class AppMediatorTests
     {
         var h = new MediatorHarness();
         h.Send(IntentKind.WindowActivated);
-        h.OpenDictionary(MediatorHarness.NewWord(1, "a"));
-        h.Send(IntentKind.ShowExamplesRequested);
-        var examples = h.Open<ExamplesViewModel>()!;
-        var source = h.State.Layout.LeafOf(examples)!;
+        var (probe, source) = AddProbe(h);
         h.M.HitTester = _ => null;
 
-        h.Send(IntentKind.TabGripPressed, fill: c => { c.TabKind = examples.Kind; c.LeafId = source.Id; });
+        h.Send(IntentKind.TabGripPressed, fill: c => { c.TabKind = probe.Kind; c.LeafId = source.Id; });
         h.Send(IntentKind.PointerMoved, new Point(50, 60), c => c.LeafLocalPoint = new Point(40, 40), new Point(99, 99));
         Assert.Contains(h.HostCommands, c => c is HostCommand.ShowDragGhost);
         h.Send(IntentKind.PointerReleased);
@@ -514,36 +353,56 @@ public class AppMediatorTests
         Assert.Contains(h.HostCommands, c => c is HostCommand.HideDragGhost);
     }
 
+    // ---- 独立ウィンドウ ------------------------------------------------------------------
+
     [Fact]
     public void FloatingWindowClosedByUser_ClosesItsTabsAndWindow()
     {
         var h = new MediatorHarness();
+        var floating = h.State.Layout.Float(new ProbeA(), null)!;
         h.Send(IntentKind.WindowActivated);
-        h.Send(IntentKind.OpenScreenRequested, AppCommand.ShowIpaTool);
-        var floating = Assert.Single(h.State.Layout.Floats);
-        var host = h.AddHost(HostRole.Floating, floating.Id);
+        Assert.Contains(new HostCommand.OpenFloating(floating), h.HostCommands);
 
-        h.Send(IntentKind.WindowCloseRequested, from: host);
+        h.Send(IntentKind.WindowCloseRequested, from: h.AddHost(HostRole.Floating, floating.Id));
 
-        Assert.Null(h.Open<IpaToolViewModel>());
+        Assert.Null(h.Open<ProbeA>());
         Assert.Contains(new HostCommand.CloseHost(floating.Id), h.HostCommands);
     }
 
     [Fact]
-    public void ToolReopened_FocusesItsWindowInsteadOfRecreating()
+    public void ScreenReopened_FocusesItsWindowInsteadOfRecreating()
     {
         var h = new MediatorHarness();
+        var home = h.Open<HomeViewModel>()!;
+        var floating = h.State.Layout.Float(home, null)!;
         h.Send(IntentKind.WindowActivated);
-        h.Send(IntentKind.OpenScreenRequested, AppCommand.ShowIpaTool);
-        var tool = h.Open<IpaToolViewModel>();
-        var floating = Assert.Single(h.State.Layout.Floats);
 
         h.HostCommands.Clear();
-        h.Send(IntentKind.OpenScreenRequested, AppCommand.ShowIpaTool);
+        h.Send(IntentKind.OpenScreenRequested, AppCommand.ShowHome);
 
-        Assert.Same(tool, h.Open<IpaToolViewModel>());
+        Assert.Same(home, h.Open<HomeViewModel>());
         Assert.Contains(new HostCommand.FocusHost(floating.Id), h.HostCommands);
         Assert.DoesNotContain(h.HostCommands, c => c is HostCommand.OpenFloating);
+    }
+
+    [Fact]
+    public void FloatingWindowMoved_IsRememberedOnItsFloat()
+    {
+        var h = new MediatorHarness();
+        var floating = h.State.Layout.Float(new ProbeA(), null)!;
+
+        h.Send(IntentKind.WindowBoundsChanged, new Rect(10, 20, 300, 200), from: h.AddHost(HostRole.Floating, floating.Id));
+
+        Assert.Equal(new Rect(10, 20, 300, 200), floating.Bounds);
+    }
+
+    [Fact]
+    public void UnknownFloatingWindowClosed_IsJustClosed()
+    {
+        var h = new MediatorHarness();
+        var orphan = h.AddHost(HostRole.Floating);
+        h.Send(IntentKind.WindowCloseRequested, from: orphan);
+        Assert.Contains(new HostCommand.CloseHost(orphan.HostId), h.HostCommands);
     }
 
     // ---- メニュー ----------------------------------------------------------------------
@@ -552,191 +411,21 @@ public class AppMediatorTests
     public void Menus_MatchItemsOrderAndState()
     {
         var h = new MediatorHarness();
-        var file = h.M.BuildFileMenu();
-        Assert.Equal(new[]
-            {
-                IntentKind.OpenDictionaryRequested, IntentKind.NewDictionaryRequested, IntentKind.SaveRequested, IntentKind.SaveAsRequested,
-                IntentKind.GitHubLoadRequested, IntentKind.GitHubCommitRequested, IntentKind.WindowCloseRequested,
-            },
-            file.Select(i => i.Intent));
-        Assert.Equal(new[] { false, false, true, false, false, false, false }, file.Select(i => i.IsPrimary));
-        Assert.Equal(new[] { true, true, false, false, false, false, true }, file.Select(i => i.IsEnabled));
-        // GitHub の項目は GitHub モードのときだけ出す。
-        Assert.Equal(new[] { true, true, true, true, false, false, true }, file.Select(i => i.IsVisible));
+        Assert.Equal(new[] { IntentKind.WindowCloseRequested }, h.M.BuildFileMenu().Select(i => i.Intent));
+        Assert.Equal(new[] { IntentKind.SettingsRequested }, h.M.BuildSettingsMenu().Select(i => i.Intent));
+        Assert.Equal(new object?[] { AppCommand.ShowAbout }, h.M.BuildHelpMenu().Select(i => i.Payload));
 
-        var tools = h.M.BuildToolsMenu();
-        Assert.Equal(new object?[] { null, AppCommand.ShowDialectTool, AppCommand.ShowIpaTool, AppCommand.ShowStats, AppCommand.ShowLegend, AppCommand.ShowChangelog },
-            tools.Select(i => i.Payload));
-        Assert.All(tools.Skip(1), i => Assert.True(i.IsEnabled));
-
+        var (probe, _) = AddProbe(h);
         var window = h.M.BuildWindowMenu();
-        Assert.Equal(2, window.Count);
-        var closedHeader = window[0].Header;
-        h.Send(IntentKind.StreamWindowToggleRequested);
-        Assert.NotEqual(closedHeader, h.M.BuildWindowMenu()[0].Header);
+        Assert.Equal(new object?[] { h.Open<HomeViewModel>(), probe }, window.Select(i => i.Payload));
+        Assert.Equal(new[] { '1', '2' }, window.Select(i => i.AccessKey));
+        Assert.All(window, i => Assert.True(i.IsEnabled));
+
+        h.Send(IntentKind.UnhandledExceptionRaised, new InvalidOperationException("x"));
+        Assert.All(h.M.BuildWindowMenu(), i => Assert.False(i.IsEnabled));
     }
 
-    [Fact]
-    public void RowMenu_TargetsTheRowWord()
-    {
-        var h = new MediatorHarness();
-        var a = MediatorHarness.NewWord(1, "a");
-        h.OpenDictionary(a);
-        var row = h.M.BuildRowMenu(a);
-        Assert.Equal(new[] { IntentKind.EditWordRequested, IntentKind.DuplicateWordRequested, IntentKind.DeleteWordRequested }, row.Select(i => i.Intent));
-        Assert.All(row, i => Assert.Same(a, i.Payload));
-        Assert.All(row, i => Assert.True(i.IsEnabled));
-        Assert.Empty(h.M.BuildRowMenu(null));
-
-        OpenNewWordEditor(h, "b");
-        Assert.All(h.M.BuildRowMenu(a), i => Assert.False(i.IsEnabled));
-    }
-
-    // ---- 凡例 --------------------------------------------------------------------------
-
-    [Fact]
-    public void LegendEdit_WritesMarkdownBackAndMarksDirty()
-    {
-        var h = new MediatorHarness();
-        var doc = h.OpenDictionary(MediatorHarness.NewWord(1, "a"));
-        doc.Root["legend"] = "# old";
-        h.Send(IntentKind.OpenScreenRequested, AppCommand.ShowLegend);
-        var legend = h.Open<LegendViewModel>()!;
-
-        h.Send(IntentKind.LegendEditRequested);
-        Assert.True(legend.IsEditing);
-        Assert.Equal("# old", legend.Draft);
-        // 書きかけの凡例を別の辞書へ書き込まないよう、編集中は差し替えを止める。
-        Assert.False(h.M.CanExecute(AppCommand.Open));
-
-        legend.Draft = "# new";
-        h.Send(IntentKind.LegendCommitted);
-
-        Assert.False(legend.IsEditing);
-        Assert.Equal("# new", doc.Root["legend"]!.GetValue<string>());
-        Assert.Equal("# new", legend.LegendMarkdown);
-        Assert.Equal(DocPhase.Dirty, h.M.Doc);
-        Assert.True(h.M.CanExecute(AppCommand.Open));
-    }
-
-    [Fact]
-    public void LegendEdit_UnchangedOrCancelled_KeepsDocClean()
-    {
-        var h = new MediatorHarness();
-        var doc = h.OpenDictionary(MediatorHarness.NewWord(1, "a"));
-        h.Send(IntentKind.OpenScreenRequested, AppCommand.ShowLegend);
-        var legend = h.Open<LegendViewModel>()!;
-
-        h.Send(IntentKind.LegendEditRequested);
-        // legend が無い辞書では、表示用の zpdicOnline を編集欄に持ち込まない。
-        Assert.Equal("", legend.Draft);
-        h.Send(IntentKind.LegendCommitted);
-        Assert.False(legend.IsEditing);
-
-        h.Send(IntentKind.LegendEditRequested);
-        legend.Draft = "draft";
-        h.Send(IntentKind.LegendEditCancelled);
-        h.Send(IntentKind.ConfirmChoiceSelected, 0);   // 書きかけを捨てる
-
-        Assert.False(legend.IsEditing);
-        Assert.Null(doc.Legend);
-        Assert.Equal(DocPhase.Clean, h.M.Doc);
-    }
-
-    [Fact]
-    public void LegendEdit_StructuredLegend_StaysJson()
-    {
-        var h = new MediatorHarness();
-        var doc = h.OpenDictionary(MediatorHarness.NewWord(1, "a"));
-        doc.Root["legend"] = new System.Text.Json.Nodes.JsonObject { ["k"] = 1 };
-        h.Send(IntentKind.OpenScreenRequested, AppCommand.ShowLegend);
-        var legend = h.Open<LegendViewModel>()!;
-        h.Send(IntentKind.LegendEditRequested);
-
-        legend.Draft = "{ broken";
-        h.Send(IntentKind.LegendCommitted);
-        Assert.True(legend.IsEditing);
-        Assert.NotNull(legend.ValidationMessage);
-        Assert.Equal(DocPhase.Clean, h.M.Doc);
-
-        legend.Draft = "{ \"k\": 2 }";
-        h.Send(IntentKind.LegendCommitted);
-        Assert.False(legend.IsEditing);
-        Assert.Equal(2, doc.Legend!["k"]!.GetValue<int>());
-    }
-
-    [Fact]
-    public void LegendEdit_NoDocument_CannotEdit()
-    {
-        var h = new MediatorHarness();
-        h.Send(IntentKind.OpenScreenRequested, AppCommand.ShowLegend);
-        var legend = h.Open<LegendViewModel>()!;
-
-        h.Send(IntentKind.LegendEditRequested);
-
-        Assert.False(legend.CanEdit);
-        Assert.False(legend.IsEditing);
-
-        h.OpenDictionary(MediatorHarness.NewWord(1, "a"));
-        Assert.True(legend.CanEdit);
-    }
-
-    // ---- 設定の適用 ----------------------------------------------------------------------
-
-    [Fact]
-    public void SettingsApply_ClampsAndSkipsEmptyRelations()
-    {
-        var h = new MediatorHarness();
-        h.Send(IntentKind.SettingsRequested);
-        var form = Assert.IsType<HostCommand.OpenSettings>(h.HostCommands.Last()).State;
-        form.StreamFontScale = 0.5;
-        form.WindowWidth = 100;
-        form.WindowHeight = 100;
-        form.ReciprocalText = "";
-        var settingsHost = h.AddHost(HostRole.Settings);
-
-        h.Send(IntentKind.SettingsApplyRequested, from: settingsHost);
-
-        var s = h.Services.Settings;
-        Assert.Equal(1.0, s.StreamFontScale);
-        Assert.Equal(900, s.WindowWidth);
-        Assert.Equal(600, s.WindowHeight);
-        Assert.Null(h.Services.SavedRelations);
-        Assert.Contains(new HostCommand.CloseHost(settingsHost.HostId), h.HostCommands);
-    }
-
-    [Fact]
-    public void SettingsApply_ClampsOppositeBounds_AndSavesRelations()
-    {
-        var h = new MediatorHarness();
-        h.Send(IntentKind.SettingsRequested);
-        var form = Assert.IsType<HostCommand.OpenSettings>(h.HostCommands.Last()).State;
-        form.StreamFontScale = 9;
-        form.ReciprocalText = "a=b";
-        h.Send(IntentKind.SettingsApplyRequested, from: h.AddHost(HostRole.Settings));
-
-        Assert.Equal(6.0, h.Services.Settings.StreamFontScale);
-        Assert.Equal("b", h.Services.SavedRelations!["a"]);
-    }
-
-    [Fact]
-    public void SettingsApply_HeksaInstalledSourceKeepsFilePath()
-    {
-        var h = new MediatorHarness();
-        h.Services.Settings.HeksaFontPath = @"C:\fonts\Fazik-regular.ttf";
-        h.Send(IntentKind.SettingsRequested);
-        var form = Assert.IsType<HostCommand.OpenSettings>(h.HostCommands.Last()).State;
-
-        h.Send(IntentKind.SettingsHeksaSourceSelected, "Installed");
-        Assert.False(form.IsHeksaFromFile);
-        form.HeksaFontName = "Fazik";
-        h.Send(IntentKind.SettingsApplyRequested, from: h.AddHost(HostRole.Settings));
-
-        var s = h.Services.Settings;
-        Assert.Equal(HeksaFontSource.Installed, s.HeksaFontSource);
-        Assert.Equal("Fazik", s.HeksaFontName);
-        Assert.Equal(@"C:\fonts\Fazik-regular.ttf", s.HeksaFontPath);
-    }
+    // ---- 設定 ------------------------------------------------------------------------
 
     [Fact]
     public void Settings_OpensOnlyOnce()
@@ -747,130 +436,107 @@ public class AppMediatorTests
         Assert.Single(h.HostCommands.OfType<HostCommand.OpenSettings>());
     }
 
-    // ---- 絞り込み ----------------------------------------------------------------------
+    [Fact]
+    public void SettingsApply_ClampsWindowSizeWritesAndCloses()
+    {
+        var h = new MediatorHarness();
+        var form = OpenSettings(h);
+        form.WindowWidth = 100;
+        form.WindowHeight = 100;
+        form.Language = "en";
+        var settingsHost = h.AddHost(HostRole.Settings);
 
-    // 照合そのものではなく、選んだモードと範囲が絞り込みまで届くことを見る。
-    // 既定は Forward / Both。どの行も、既定と違うほうの値が届かなければ別の結果になるよう組んである。
+        h.Send(IntentKind.SettingsApplyRequested, from: settingsHost);
+
+        var s = h.Services.Settings;
+        Assert.Equal((900.0, 600.0, "en"), (s.WindowWidth, s.WindowHeight, s.Language));
+        Assert.Contains(new HostCommand.CloseHost(settingsHost.HostId), h.HostCommands);
+        Assert.Equal(new HostCommand.ApplyShellSize(900, 600), h.HostCommands.OfType<HostCommand.ApplyShellSize>().Last());
+    }
+
+    [Fact]
+    public void Settings_ThemeIntentChangesOnlyTheFormUntilApplied()
+    {
+        var h = new MediatorHarness();
+        var form = OpenSettings(h);
+
+        h.Send(IntentKind.SettingsThemeSelected, nameof(AppTheme.Dark));
+        Assert.Equal(AppTheme.Dark, form.Theme);
+        Assert.Equal(AppTheme.System, h.Services.Settings.Theme);
+
+        h.Send(IntentKind.SettingsApplyRequested, from: h.AddHost(HostRole.Settings));
+        Assert.Equal(AppTheme.Dark, h.Services.Settings.Theme);
+    }
+
     [Theory]
-    [InlineData(SearchMode.Forward, SearchScope.Form, "abc,ab")]
-    [InlineData(SearchMode.Partial, SearchScope.Translation, "xab,ab,zzz")]
-    [InlineData(SearchMode.Exact, SearchScope.Both, "ab")]
-    public void Filter_UsesModeAndScope(SearchMode mode, SearchScope scope, string expectedForms)
+    [InlineData(IntentKind.WindowCloseRequested)]   // ［キャンセル］と ×
+    [InlineData(IntentKind.CancelRequested)]        // Esc
+    public void Settings_ClosingWithUnappliedChanges_AsksInsideTheSettingsWindow(IntentKind close)
     {
         var h = new MediatorHarness();
-        h.OpenDictionary(
-            MediatorHarness.NewWord(1, "abc", "dog"), MediatorHarness.NewWord(2, "xab", "cab"),
-            MediatorHarness.NewWord(3, "ab", "ab"), MediatorHarness.NewWord(4, "zzz", "ab cd"));
-        h.State.Query = "ab";
-        h.Send(IntentKind.QueryChanged);
-        h.Send(IntentKind.SearchModeChanged, mode.ToString());
-        h.Send(IntentKind.SearchScopeChanged, scope.ToString());
+        var form = OpenSettings(h);
+        var window = h.AddHost(HostRole.Settings);
+        form.WindowWidth = 1234;
 
-        Assert.Equal(expectedForms.Split(',').ToHashSet(), h.State.FilteredWords.Select(w => w.Form).ToHashSet());
-        Assert.Equal(mode, h.State.SearchMode);
-        Assert.Equal(scope, h.State.SearchScope);
-    }
+        h.Send(close, from: window);
 
-    [Fact]
-    public void QueryChanged_WithSameQuery_KeepsSelection()
-    {
-        var h = new MediatorHarness();
-        var a = MediatorHarness.NewWord(1, "a");
-        h.OpenDictionary(a);
-        h.State.SelectedWord = a;
-        var before = h.State.FilteredWords.ToList();
-
-        h.Send(IntentKind.QueryChanged);
-
-        Assert.Same(a, h.State.SelectedWord);
-        Assert.Equal(before, h.State.FilteredWords);
-    }
-
-    // ---- GitHub ------------------------------------------------------------------------
-
-    private static MediatorHarness GitHubHarness(Action<StubServices>? setup = null)
-        => new(s =>
-        {
-            s.Settings.Mode = EditMode.GitHub;
-            setup?.Invoke(s);
-        });
-
-    [Fact]
-    public void GitHubLoad_WithDiff_Confirms_ThenLoadsAndSyncs()
-    {
-        var h = GitHubHarness(s => s.GetFile = _ => new GitHubFileResult(true, "", "{\"new\":1}"));
-
-        h.Send(IntentKind.GitHubLoadRequested);
-        Assert.Equal(ShellPhase.Modal, h.M.Shell);
-
-        h.Send(IntentKind.ConfirmChoiceSelected, 0);
-
-        Assert.Equal(ShellPhase.Normal, h.M.Shell);
-        Assert.True(h.State.IsGitHubSynced);
-        Assert.Equal(DocPhase.Clean, h.M.Doc);
-        Assert.Equal("{\"new\":1}", h.Services.Files["gh.json"]);
-    }
-
-    [Fact]
-    public void GitHubLoad_WithoutDiff_DoesNotConfirm()
-    {
-        var h = GitHubHarness(s =>
-        {
-            s.Files["gh.json"] = "{\r\n}";
-            s.GetFile = _ => new GitHubFileResult(true, "", "{\n}");
-        });
-
-        h.Send(IntentKind.GitHubLoadRequested);
-
-        Assert.Equal(ShellPhase.Normal, h.M.Shell);
+        // 設定ウィンドウはモーダルなので、確認は本体ではなく設定ウィンドウの中に出す。
+        Assert.Equal(Strings.Settings_DiscardButton, form.Confirm!.Choices[0].Label);
         Assert.Null(h.Confirm);
-        Assert.True(h.State.IsGitHubSynced);
+        Assert.DoesNotContain(new HostCommand.CloseHost(window.HostId), h.HostCommands);
+
+        h.Send(IntentKind.ConfirmChoiceSelected, 1, from: window);   // 編集を続ける
+        Assert.Null(form.Confirm);
+        Assert.DoesNotContain(new HostCommand.CloseHost(window.HostId), h.HostCommands);
+
+        h.Send(close, from: window);
+        h.Send(IntentKind.ConfirmChoiceSelected, 0, from: window);   // 適用せずに閉じる
+        Assert.Contains(new HostCommand.CloseHost(window.HostId), h.HostCommands);
+        Assert.NotEqual(1234, h.Services.Settings.WindowWidth);
     }
 
     [Fact]
-    public void GitHubLoad_ChangelogFetchFails_KeepsCommitEnabled()
+    public void Settings_ClosingWithoutChanges_ClosesAtOnce()
     {
-        var h = GitHubHarness(s =>
-        {
-            s.ChangelogRemotePath = "log.csv";
-            s.GetFile = path => path == "log.csv" ? new GitHubFileResult(false, "boom") : new GitHubFileResult(true, "", "{}");
-        });
+        var h = new MediatorHarness();
+        var form = OpenSettings(h);
+        var window = h.AddHost(HostRole.Settings);
 
-        h.Send(IntentKind.GitHubLoadRequested);
-        h.Send(IntentKind.ConfirmChoiceSelected, 0);
+        h.Send(IntentKind.WindowCloseRequested, from: window);
 
-        Assert.False(h.State.IsGitHubSynced);
-        Assert.True(h.M.CanExecute(AppCommand.GitHubCommit));
+        Assert.Null(form.Confirm);
+        Assert.Contains(new HostCommand.CloseHost(window.HostId), h.HostCommands);
     }
 
     [Fact]
-    public void GitHubLoad_AuthFailure_DeletesToken()
+    public void Settings_ApplyWhileMaximized_KeepsSize()
     {
-        var h = GitHubHarness(s => s.GetFile = _ => new GitHubFileResult(false, "401") { AuthFailed = true });
-        h.Send(IntentKind.GitHubLoadRequested);
-        Assert.True(h.Services.TokenDeleted);
-        Assert.Equal(ShellPhase.Normal, h.M.Shell);
+        var h = new MediatorHarness();
+        h.Send(IntentKind.WindowStateChanged, WindowState.Maximized);
+        var form = OpenSettings(h);
+        form.WindowWidth = 1600;
+        form.WindowHeight = 900;
+
+        h.Send(IntentKind.SettingsApplyRequested, from: h.AddHost(HostRole.Settings));
+
+        var size = h.HostCommands.OfType<HostCommand.ApplyShellSize>().Last();   // 起動時の復元にも 1 つ出る
+        Assert.True(double.IsNaN(size.Width) && double.IsNaN(size.Height));
     }
 
     [Fact]
-    public void GitHubCommit_Succeeds_AndSyncs()
+    public void Settings_EscClosesTheWindow_AndReopenFocusesIt()
     {
-        var h = GitHubHarness();
-        h.OpenDictionary(MediatorHarness.NewWord(1, "a"));
-        h.Services.Files["d.json"] = "{}";
-        OpenNewWordEditor(h, "b");
-        h.Send(IntentKind.WordCommitted);
+        var h = new MediatorHarness();
+        OpenSettings(h);
+        var host = h.AddHost(HostRole.Settings);
+        h.Send(IntentKind.SettingsThemeSelected, nameof(AppTheme.System), from: host);   // 窓の id を覚えさせる
 
-        h.Send(IntentKind.GitHubCommitRequested);
-        var dialog = Assert.IsType<CommitViewModel>(h.State.ModalOverlay);
-        Assert.Contains("b", dialog.Message);
-        dialog.Message = "  ";
-        h.Send(IntentKind.GitHubCommitConfirmed);
+        h.Send(IntentKind.SettingsRequested);
+        Assert.Contains(new HostCommand.FocusHost(host.HostId), h.HostCommands);
 
-        var commit = Assert.Single(h.Services.Commits);
-        Assert.Equal(dialog.DefaultMessage, commit.Message);
-        Assert.True(h.State.IsGitHubSynced);
-        Assert.False(h.M.CanExecute(AppCommand.GitHubCommit));
-        Assert.Equal(DocPhase.Clean, h.M.Doc);
+        h.Send(IntentKind.CancelRequested, from: host);
+        Assert.Contains(new HostCommand.CloseHost(host.HostId), h.HostCommands);
+        OpenSettings(h);
+        Assert.Equal(2, h.HostCommands.OfType<HostCommand.OpenSettings>().Count());
     }
 }

@@ -304,10 +304,10 @@ public sealed class DockLayout : ViewModelBase
     /// <summary>本体の窓から持ち出した枠。中身のあるものだけがウィンドウとして現れる。</summary>
     public IReadOnlyList<DockFloat> Floats => _floats;
 
-    /// <summary>行き先を覚えていない種類が出る枠。単語詳細のいる枠を既定とする。
+    /// <summary>行き先を覚えていない種類が出る枠。ホームのいる枠を既定とする。
     /// 探すのは本体の窓の中だけ（既定の行き先が独立ウィンドウになると、本体が空のまま取り残される）。</summary>
     public DockLeaf Main
-        => Root.Leaves.FirstOrDefault(l => l.Items.Any(i => i is WordDetailViewModel)) ?? Root.Leaves.First();
+        => Root.Leaves.FirstOrDefault(l => l.Items.Any(i => i is HomeViewModel)) ?? Root.Leaves.First();
 
     /// <summary>本体と独立ウィンドウ、すべての根。</summary>
     private IEnumerable<DockNode> Roots
@@ -581,15 +581,13 @@ public sealed class DockLayout : ViewModelBase
     private DockSplit NewSplit(DockAxis axis, DockNode first, DockNode second, double ratio)
         => new(axis, first, second, ratio) { Id = _nextSplitId++ };
 
-    /// <summary>設定が無い・壊れているときの既定。左に検索、右に単語詳細の 2 枠。</summary>
+    /// <summary>設定が無い・壊れているときの既定。ホームだけの 1 枠。</summary>
     private DockNode Fresh()
     {
         _homes.Clear();
-        var search = NewLeaf();
-        var detail = NewLeaf();
-        _homes[nameof(SearchViewModel)] = search.Id;
-        _homes[nameof(WordDetailViewModel)] = detail.Id;
-        return NewSplit(DockAxis.Columns, search, detail, 0.31);
+        var home = NewLeaf();
+        _homes[nameof(HomeViewModel)] = home.Id;
+        return home;
     }
 
     private DockNode? Build(DockNodeSettings node, int depth)

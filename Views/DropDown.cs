@@ -20,7 +20,7 @@ namespace ZasWpfTemplate.Views;
 /// 開けるのは同時にひとつ（階層メニューとも排他）で、その管理と Esc での畳み方は根（AppMediator）が決める。
 ///
 /// 表示文字はつねに SelectedItem.ToString()。一覧に無い値でもそのまま出すので、
-/// 自由入力の TextBox と組み合わせる欄（関連語の関係名）にも置ける。
+/// 自由入力の TextBox と組み合わせる欄（候補から選ぶことも打つこともできる欄）にも置ける。
 /// </summary>
 public class DropDown : Control, IPopupLayer
 {
@@ -185,7 +185,7 @@ public class DropDown : Control, IPopupLayer
         if (_scroller is not null) _scroller.ScrollChanged += OnScrolled;
 
         SetValue(IsOpenKey, true);
-        // 開いたことを根に知らせる。同時に開いている別の一覧を畳むのも、WebView2 を隠すのも根の裁定。
+        // 開いたことを根に知らせる。同時に開いている別の一覧を畳むのは根の裁定。
         this.RaiseIntent(IntentKind.PopupLayerOpened, this);
 
         // 行のコンテナは Add した直後にはまだ生成されていないため、生成後に選択行へ移す。

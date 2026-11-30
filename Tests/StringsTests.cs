@@ -59,7 +59,6 @@ public class StringsTests
 
     [Theory]
     [InlineData("en", "en")]
-    [InlineData("idz", "idz")]
     [InlineData("fr", Languages.Default)]
     [InlineData(null, Languages.Default)]
     public void Languages_Normalize(string? code, string expected) => Assert.Equal(expected, Languages.Normalize(code));

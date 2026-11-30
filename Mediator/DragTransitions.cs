@@ -14,13 +14,11 @@ public readonly record struct DragContext(
     string? TabKind, int? SourceLeafId, int SourceItemCount, int? TargetLeafId, Point? OutsideDip,
     // Split（境目のつまみ）
     int? SplitId,
-    // Row（一覧の行）
-    int RowOriginIndex, int RowCurrentIndex,
     // Tab の並べ替え。掴んだ時点の位置と、並べ替えた結果いま居る位置（運び元の枠の中での番号）
     int TabOriginIndex = -1, int TabCurrentIndex = -1)
 {
     public static DragContext Idle { get; } = new(
-        DragPhase.Idle, null, null, default, null, null, null, null, 0, null, null, null, -1, -1);
+        DragPhase.Idle, null, null, default, null, null, null, null, 0, null, null, null);
 }
 
 /// <summary>
@@ -31,7 +29,7 @@ public readonly record struct DragEnvironment(
     HitLeaf? Hit,
     /// <summary>掴んでいる枠の実寸（Area ドラッグで分割の可否と比率を決めるのに使う）。</summary>
     Size GripLeafSize,
-    /// <summary>掴んでいる要素を基準にしたポインタ位置。Area は枠、Tab は見出し、Row は一覧が基準で、
+    /// <summary>掴んでいる要素を基準にしたポインタ位置。Area は枠、Tab は見出しが基準で、
     /// 動き出しの閾値はどれもこの座標の移動量で測る。</summary>
     Point GripLeafLocal,
     /// <summary>掴んでいる枠の兄弟にぶら下がる葉（結合で消える側の候補）。</summary>
@@ -48,7 +46,7 @@ public readonly record struct DragStep(DragContext Next, DragEffect Effect);
 
 /// <summary>
 /// ドラッグの遷移表。純粋関数なので全遷移を単体テストで検査できる。
-/// 枠の四隅（Area）・タブの運び（Tab）・一覧の行（Row）・境目のつまみ（Split）の 4 種を 1 つの状態で持つので、
+/// 枠の四隅（Area）・タブの運び（Tab）・境目のつまみ（Split）の 3 種を 1 つの状態で持つので、
 /// 別種のドラッグが同時に成立することは構造的に無い（掴む Intent は Idle でしか受けない）。
 /// </summary>
 public static class DragTransitions
@@ -62,7 +60,6 @@ public static class DragTransitions
                 or DragPhase.AreaJoinPreview => Area(current, intent, env),
             DragPhase.TabGripArmed or DragPhase.TabOverLeaf or DragPhase.TabOverSourceEdge
                 or DragPhase.TabOverNoLeaf or DragPhase.TabOutside or DragPhase.TabReordering => Tab(current, intent, env),
-            DragPhase.RowGripArmed or DragPhase.RowReordering => Row(current, intent, env),
             DragPhase.SplitGripDragging => Split(current, intent),
             _ => Stay(current),
         };
@@ -130,11 +127,6 @@ public static class DragTransitions
                     Phase = DragPhase.TabGripArmed, TabKind = kind, SourceLeafId = ctx.LeafId,
                     SourceItemCount = env.SourceItemCount, Origin = at,
                     TabOriginIndex = env.SourceTabIndex, TabCurrentIndex = env.SourceTabIndex,
-                });
-            case IntentKind.RowGripPressed when ctx.RowIndex is >= 0 and var row:
-                return Go(DragContext.Idle with
-                {
-                    Phase = DragPhase.RowGripArmed, RowOriginIndex = row, RowCurrentIndex = row, Origin = at,
                 });
             case IntentKind.SplitGripPressed when ctx.SplitId is { } split:
                 return Go(DragContext.Idle with { Phase = DragPhase.SplitGripDragging, SplitId = split });
@@ -312,47 +304,6 @@ public static class DragTransitions
     /// こうすると自分の上にいる間は左右どちらの半分でも今の位置のままになり、動かした直後に元へ跳ね返らない。
     /// </summary>
     public static int ReorderTarget(int current, int slot) => slot > current ? slot - 1 : slot;
-
-    // ---- Row（一覧の行）--------------------------------------------------------
-
-    private static DragStep Row(DragContext c, Intent intent, DragEnvironment env)
-    {
-        switch (intent.Kind)
-        {
-            case IntentKind.PointerMoved:
-            {
-                var to = intent.Context.RowIndex ?? -1;
-                if (c.Phase == DragPhase.RowGripArmed)
-                {
-                    if (BelowThreshold(c.Origin, env.GripLeafLocal, env)) return Stay(c);
-                    // 動き出した同じ移動で、もう落とし先が変わっていればその場で運ぶ。
-                    var started = c with { Phase = DragPhase.RowReordering };
-                    return to >= 0 && to != c.RowCurrentIndex
-                        ? Go(started with { RowCurrentIndex = to },
-                            new DragEffect.SetRowDragging(c.RowCurrentIndex, true), new DragEffect.CommitRowOrder(c.RowCurrentIndex, to))
-                        : Go(started, new DragEffect.SetRowDragging(c.RowCurrentIndex, true));
-                }
-                return to >= 0 && to != c.RowCurrentIndex
-                    ? Go(c with { RowCurrentIndex = to }, new DragEffect.CommitRowOrder(c.RowCurrentIndex, to))
-                    : Stay(c);
-            }
-
-            case IntentKind.PointerReleased:
-                // 運んだ先がそのまま並び順になるので、確定は掴みを解くだけでよい。
-                return c.Phase == DragPhase.RowReordering
-                    ? Go(DragContext.Idle, new DragEffect.SetRowDragging(c.RowCurrentIndex, false))
-                    : Go(DragContext.Idle);
-
-            case IntentKind.CancelRequested or IntentKind.PointerCaptureLost:
-                return c.Phase == DragPhase.RowReordering
-                    ? Go(DragContext.Idle, new DragEffect.RestoreRowOrder(c.RowOriginIndex),
-                        new DragEffect.SetRowDragging(c.RowOriginIndex, false))
-                    : Go(DragContext.Idle);
-
-            default:
-                return Stay(c);
-        }
-    }
 
     // ---- Split（境目のつまみ）---------------------------------------------------
 

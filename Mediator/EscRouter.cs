@@ -32,7 +32,7 @@ public static class EscRouter
             HostRole.Floating when hasClosableActiveTab => EscTarget.CloseActiveTabInHost,
             // 設定ウィンドウでは窓そのものを閉じる。
             HostRole.Settings => EscTarget.CloseActiveTabInHost,
-            // 中央の単語詳細などの据え置きタブ、配信用ウィンドウでは何もしない。
+            // 閉じられるタブが無い（据え置きのタブしか無い）ときは何もしない。
             _ => EscTarget.None,
         };
     }

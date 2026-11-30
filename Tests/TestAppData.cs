@@ -7,7 +7,7 @@ namespace ZasWpfTemplate.Tests;
 /// <summary>%APPDATA%\ZasWpfTemplate を、テストを走らせるたびに作る一時フォルダへ向ける。</summary>
 internal static class TestAppData
 {
-    // どのテストより先に差し替えないと、Choices.Current などが利用者の実ファイルを読み書きしてしまう。
+    // どのテストより先に差し替えないと、設定や障害ログが利用者の実ファイルを読み書きしてしまう。
     [ModuleInitializer]
     internal static void Redirect()
     {
