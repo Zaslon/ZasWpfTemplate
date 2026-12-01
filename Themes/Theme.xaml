@@ -12,7 +12,7 @@
     <v:ScaleThicknessConverter x:Key="ScaleThickness" />
     <v:ScaleLineHeightConverter x:Key="ScaleLineHeight" />
     <v:ScaleMinSizeConverter x:Key="ScaleMinSize" />
-    <v:SplitMarginConverter x:Key="SplitMargin" />
+    <v:DropMarginConverter x:Key="DropMargin" />
 
     <!-- 配色は Themes/Dark.xaml・Light.xaml・HighContrast.xaml に分けてあり、ThemePalette がどれかを読み込む。
          配色を選び直すときは配色の辞書だけが入れ替わるので、ここに色の値を書かず、配色のキーは DynamicResource で引く。 -->
