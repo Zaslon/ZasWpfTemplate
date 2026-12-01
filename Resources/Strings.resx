@@ -122,16 +122,11 @@
   <data name="Settings_Title" xml:space="preserve"><value>設定</value></data>
   <data name="Settings_TabGeneral" xml:space="preserve"><value>一般</value></data>
   <data name="Settings_TabDisplay" xml:space="preserve"><value>表示</value></data>
-  <data name="Settings_ApplyButton" xml:space="preserve"><value>適用</value></data>
   <data name="Settings_WindowHeading" xml:space="preserve"><value>ウィンドウ：</value></data>
   <data name="Settings_WidthLabel" xml:space="preserve"><value>幅</value></data>
   <data name="Settings_HeightLabel" xml:space="preserve"><value>高さ</value></data>
-  <data name="Settings_AppliedStatus" xml:space="preserve"><value>設定を適用しました。</value></data>
-  <data name="Settings_UnappliedTitle" xml:space="preserve"><value>適用していない変更があります</value></data>
-  <data name="Settings_UnappliedMessage" xml:space="preserve"><value>設定の変更を適用せずに閉じますか？</value></data>
-  <data name="Settings_DiscardButton" xml:space="preserve"><value>適用せずに閉じる</value></data>
   <data name="Settings_Language" xml:space="preserve"><value>言語</value></data>
-  <data name="Settings_LanguageNote" xml:space="preserve"><value>変更を反映するにはアプリを再起動します。</value></data>
+  <data name="Settings_LanguageNote" xml:space="preserve"><value>言語の変更は、アプリを再起動すると反映されます。</value></data>
   <data name="Settings_ThemeLabel" xml:space="preserve"><value>配色</value></data>
   <data name="Settings_ThemeSystem" xml:space="preserve"><value>OS の設定に合わせる</value></data>
   <data name="Settings_ThemeLight" xml:space="preserve"><value>ライト</value></data>

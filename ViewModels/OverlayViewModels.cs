@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Text.Json;
 using ZasWpfTemplate.Mediator;
 using ZasWpfTemplate.Resources;
 using ZasWpfTemplate.Services;
@@ -54,7 +53,8 @@ public sealed class MemoViewModel : OverlayViewModel
 
 /// <summary>
 /// 設定ウィンドウ（SettingsWindow）の入力欄の入れ物。タブ束にもオーバーレイ層にも入らない。
-/// 開いた時点の設定値を写し取っておき、［適用］で AppMediator がまとめて書き戻す。
+/// どの項目も選んだ時点で反映する（ZasDesignSystem rules.md「設定の反映方式を混在させない」）。
+/// 配色と高コントラストは Intent で、言語と窓の大きさは <see cref="Changed"/> で AppMediator に届き、その場で設定へ書き戻される。
 /// </summary>
 public sealed class SettingsViewModel : OverlayViewModel
 {
@@ -63,18 +63,18 @@ public sealed class SettingsViewModel : OverlayViewModel
         Title = Strings.Settings_Title;
         Display = new DisplaySettingsViewModel(settings);
 
-        Language = settings.Language;
+        _language = settings.Language;
         _theme = settings.Theme;
         _highContrast = settings.HighContrast;
-        WindowWidth = settings.WindowWidth;
-        WindowHeight = settings.WindowHeight;
-
-        _initialSnapshot = Snapshot();
+        _windowWidth = settings.WindowWidth;
+        _windowHeight = settings.WindowHeight;
     }
 
-    /// <summary>「表示」タブの中身。選んだ時点で反映するので、<see cref="HasChanges"/> にも［適用］にも含めない
-    /// （ZasDesignSystem rules.md「設定の反映方式を混在させない」はタブ単位でそろえている）。</summary>
+    /// <summary>「表示」タブの中身。</summary>
     public DisplaySettingsViewModel Display { get; }
+
+    /// <summary>言語か窓の大きさを変えた。AppMediator が設定へ書き戻す。</summary>
+    public event Action? Changed;
 
     private bool _isDisplayTabSelected;
 
@@ -85,31 +85,20 @@ public sealed class SettingsViewModel : OverlayViewModel
         set => Set(ref _isDisplayTabSelected, value);
     }
 
-    /// <summary>開いた時点の入力欄の内容。<see cref="HasChanges"/> の基準にする。</summary>
-    private readonly string _initialSnapshot;
-
-    /// <summary>開いた時点から入力欄を変えたか。［適用］せずに閉じるときの確認に使う。</summary>
-    public bool HasChanges => Snapshot() != _initialSnapshot;
-
-    private string Snapshot() => JsonSerializer.Serialize(new object?[]
-    {
-        Language, Theme, HighContrast, WindowWidth, WindowHeight,
-    });
-
-    private ChoiceViewModel? _confirm;
-
-    /// <summary>この窓の中に出す確認。設定ウィンドウはモーダルで本体を触れないので、本体の確認の層は使えない。</summary>
-    public ChoiceViewModel? Confirm { get => _confirm; internal set => Set(ref _confirm, value); }
-
-    private string _language = Languages.Default;
+    private string _language;
 
     /// <summary>表示言語コード（Languages.All のいずれか）。x:Static で参照する UI 文字列は
-    /// 再起動しないと切り替わらない（Strings.cs 参照）ため、ここで選んでもすぐには反映しない。
+    /// 再起動しないと切り替わらない（Strings.cs 参照）ため、保存だけして画面はそのままにする。
     /// プルダウンの選択表示が追随するよう、素の自動プロパティにしない。</summary>
     public string Language
     {
         get => _language;
-        set { if (Set(ref _language, value)) Raise(nameof(SelectedLanguage)); }
+        set
+        {
+            if (!Set(ref _language, value)) return;
+            Raise(nameof(SelectedLanguage));
+            Changed?.Invoke();
+        }
     }
 
     /// <summary>設定画面の言語プルダウンの選択肢。対応言語を増やすには Languages.All を編集する。</summary>
@@ -124,13 +113,26 @@ public sealed class SettingsViewModel : OverlayViewModel
     }
 
     private AppTheme _theme;
-    /// <summary>配色。チップの選択表示が追随するよう PropertyChanged を出す（反映は［適用］のとき）。</summary>
+    /// <summary>配色。チップの選択表示が追随するよう PropertyChanged を出す。</summary>
     public AppTheme Theme { get => _theme; internal set => Set(ref _theme, value); }
 
     private bool _highContrast;
-    /// <summary>高コントラストモード。地の色（白・黒）は <see cref="Theme"/> のライト・ダークで決まる。反映は［適用］のとき。</summary>
+    /// <summary>高コントラストモード。地の色（白・黒）は <see cref="Theme"/> のライト・ダークで決まる。</summary>
     public bool HighContrast { get => _highContrast; internal set => Set(ref _highContrast, value); }
 
-    public double WindowWidth { get; set; }
-    public double WindowHeight { get; set; }
+    private double _windowWidth;
+    private double _windowHeight;
+
+    /// <summary>本体の窓の幅。入力欄の値はフォーカスが外れたときに届く。下限より小さい値は AppMediator が直して書き戻す。</summary>
+    public double WindowWidth
+    {
+        get => _windowWidth;
+        set { if (Set(ref _windowWidth, value)) Changed?.Invoke(); }
+    }
+
+    public double WindowHeight
+    {
+        get => _windowHeight;
+        set { if (Set(ref _windowHeight, value)) Changed?.Invoke(); }
+    }
 }

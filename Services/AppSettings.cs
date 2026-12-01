@@ -27,7 +27,7 @@ public sealed class AppSettings
     // null は表示言語の既定の書体（Strings.Meta_UIFontFamily）。
     public string? UiFontFamily { get; set; }
 
-    // 起動時と、設定の［適用］で反映する（ThemePalette）。
+    // 起動時と、設定で選んだ時点で反映する（ThemePalette）。
     public AppTheme Theme { get; set; } = AppTheme.System;
 
     // 高コントラストモード（ZasDesignSystem rules.md「高コントラストモード」）。真の間は Theme より優先し、白黒の配色にする。

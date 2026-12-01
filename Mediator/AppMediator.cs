@@ -194,9 +194,6 @@ public sealed class AppMediator
     /// <summary>処理中・状態の知らせ（INF）。</summary>
     private void SetStatus(string status) => SetStatus(status, StatusSemantic.Info);
 
-    /// <summary>操作の完了の知らせ（SUC）。</summary>
-    private void SetSuccess(string status) => SetStatus(status, StatusSemantic.Success);
-
     private void SetStatus(string status, StatusSemantic semantic)
     {
         var attention = semantic is StatusSemantic.Warning or StatusSemantic.Error;
@@ -269,16 +266,19 @@ public sealed class AppMediator
             case IntentKind.SettingsRequested:
                 if (CanExecute(AppCommand.ShowSettings)) ShowSettings();
                 break;
-            case IntentKind.SettingsApplyRequested:
-                if (_settingsState is { } applied) ApplySettingsForm(applied, intent.Context.HostId);
-                break;
             case IntentKind.SettingsThemeSelected:
                 if (_settingsState is { } themeForm && payload is string th && Enum.TryParse<AppTheme>(th, out var theme))
+                {
                     themeForm.Theme = theme;
+                    ApplyPalette();
+                }
                 break;
             case IntentKind.SettingsHighContrastSelected:
                 if (_settingsState is { } contrastForm && payload is string hc && bool.TryParse(hc, out var highContrast))
+                {
                     contrastForm.HighContrast = highContrast;
+                    ApplyPalette();
+                }
                 break;
 
             case IntentKind.WindowCloseRequested:
@@ -424,7 +424,7 @@ public sealed class AppMediator
                 if (ActiveOverlay is { } active) RequestCloseOverlay(active, () => CloseOverlay(active));
                 break;
             case EscRouter.EscTarget.CloseActiveTabInHost:
-                if (role == HostRole.Settings) RequestCloseSettings(intent.Context.HostId);
+                if (role == HostRole.Settings) CloseSettings(intent.Context.HostId);
                 else if (floatTab is not null) RequestCloseOverlay(floatTab, () => CloseOverlay(floatTab));
                 break;
         }
@@ -459,21 +459,10 @@ public sealed class AppMediator
             choices.Select(c => new ConfirmChoice(c.Label, c.IsDanger)).ToList()));
     }
 
-    /// <summary>設定ウィンドウの中に確認を出す。設定ウィンドウはモーダルで本体を触れないため、本体の層には出せない。
-    /// 選ばれた後の流れ（Choose・DismissModal）は本体の確認と共通。</summary>
-    private void ConfirmInSettings(SettingsViewModel form, string title, string message, params (string Label, bool IsDanger, Action? Then)[] choices)
-    {
-        _pendingChoices = choices.Select(c => c.Then).ToArray();
-        _modal = true;
-        form.Confirm = new ChoiceViewModel(new ConfirmSpec(title, message,
-            choices.Select(c => new ConfirmChoice(c.Label, c.IsDanger)).ToList()));
-    }
-
     private void DismissModal()
     {
         _pendingChoices = null;
         _modal = false;
-        if (_settingsState is not null) _settingsState.Confirm = null;
         ConfirmRequested?.Invoke(null);
     }
 
@@ -682,7 +671,7 @@ public sealed class AppMediator
                 break;
 
             case HostRole.Settings:
-                RequestCloseSettings(hostId);
+                CloseSettings(hostId);
                 break;
         }
     }
@@ -734,19 +723,13 @@ public sealed class AppMediator
         }
         var form = new SettingsViewModel(Settings);
         form.Display.Changed += () => ApplyDisplaySettings(form.Display);
+        // 入力欄のバインドから直接届くので、Intent と同じく裁定の枠で包み、窓への指示を送り出す。
+        form.Changed += () => Batch(() => ApplyGeneralSettings(form));
         _settingsState = form;
         Queue(new HostCommand.OpenSettings(_settingsState));
     }
 
-    /// <summary>［キャンセル］・×・Esc で閉じる入口。［適用］していない変更があれば、捨ててよいかを確かめる。</summary>
-    private void RequestCloseSettings(Guid? hostId)
-    {
-        if (_settingsState is not { HasChanges: true } form) { CloseSettings(hostId); return; }
-        ConfirmInSettings(form, Strings.Settings_UnappliedTitle, Strings.Settings_UnappliedMessage,
-            (Strings.Settings_DiscardButton, true, () => CloseSettings(hostId)),
-            (Strings.Common_KeepEditing, false, null));
-    }
-
+    /// <summary>［閉じる］・×・Esc で閉じる。どの設定も選んだ時点で反映済みなので、確かめずに閉じる。</summary>
     private void CloseSettings(Guid? hostId)
     {
         _settingsState = null;
@@ -756,30 +739,42 @@ public sealed class AppMediator
     }
 
     // MainWindow の MinWidth / MinHeight（XAML）と同じ下限。ここより小さい値は
-    // ウィンドウ側で結局弾かれるだけなので、適用前にクランプして食い違いを見せない。
+    // ウィンドウ側で結局弾かれるだけなので、反映前にクランプし、直した値を入力欄へ書き戻して食い違いを見せない。
     private const double MinWindowWidth = 900;
     private const double MinWindowHeight = 600;
 
-    private void ApplySettingsForm(SettingsViewModel form, Guid? hostId)
+    /// <summary>配色と高コントラストを設定へ書き戻し、変わっていれば配色の辞書を入れ替える。</summary>
+    private void ApplyPalette()
+    {
+        if (_settingsState is not { } form) return;
+        var s = Settings;
+        if (s.Theme == form.Theme && s.HighContrast == form.HighContrast) return;
+        s.Theme = form.Theme;
+        s.HighContrast = form.HighContrast;
+        _services.SaveSettings();
+        Queue(new HostCommand.ApplyTheme(s.Theme, s.HighContrast));
+    }
+
+    /// <summary>言語と窓の大きさを設定へ書き戻す。言語は再起動後に効く（設定画面に注記がある）。</summary>
+    private void ApplyGeneralSettings(SettingsViewModel form)
     {
         var s = Settings;
         s.Language = form.Language;
-        if (s.Theme != form.Theme || s.HighContrast != form.HighContrast)
-        {
-            s.Theme = form.Theme;
-            s.HighContrast = form.HighContrast;
-            Queue(new HostCommand.ApplyTheme(s.Theme, s.HighContrast));
-        }
-        s.WindowWidth = Math.Max(form.WindowWidth, MinWindowWidth);
-        s.WindowHeight = Math.Max(form.WindowHeight, MinWindowHeight);
+        var width = Math.Max(form.WindowWidth, MinWindowWidth);
+        var height = Math.Max(form.WindowHeight, MinWindowHeight);
+        var resized = width != s.WindowWidth || height != s.WindowHeight;
+        s.WindowWidth = width;
+        s.WindowHeight = height;
         _services.SaveSettings();
+        // 下限で直した値を入力欄に見せる。書き戻しで Changed がもう一度来るが、値は変わらないので何もしない。
+        form.WindowWidth = width;
+        form.WindowHeight = height;
+        if (!resized) return;
 
         // 本体の窓は、最大化中に Width/Height を上書きすると元に戻したときの大きさが狂うため、通常時だけ大きさを反映する。
         var normal = _shellWindowState == WindowState.Normal;
         Queue(new HostCommand.ApplyShellSize(
             normal ? s.WindowWidth : double.NaN, normal ? s.WindowHeight : double.NaN));
-        SetSuccess(Strings.Settings_AppliedStatus);
-        CloseSettings(hostId);
     }
 
     // ---- メニュー -------------------------------------------------------------------

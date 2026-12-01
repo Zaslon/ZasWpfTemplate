@@ -139,14 +139,9 @@ public static class Strings
     public static string Settings_Title => Get();
     public static string Settings_TabGeneral => Get();
     public static string Settings_TabDisplay => Get();
-    public static string Settings_ApplyButton => Get();
     public static string Settings_WindowHeading => Get();
     public static string Settings_WidthLabel => Get();
     public static string Settings_HeightLabel => Get();
-    public static string Settings_AppliedStatus => Get();
-    public static string Settings_UnappliedTitle => Get();
-    public static string Settings_UnappliedMessage => Get();
-    public static string Settings_DiscardButton => Get();
     public static string Settings_Language => Get();
     public static string Settings_LanguageNote => Get();
     public static string Settings_ThemeLabel => Get();

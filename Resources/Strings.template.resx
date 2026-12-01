@@ -144,16 +144,11 @@
   <data name="Settings_Title" xml:space="preserve"><value>Settings</value></data>
   <data name="Settings_TabGeneral" xml:space="preserve"><value>General</value></data>
   <data name="Settings_TabDisplay" xml:space="preserve"><value>Display</value></data>
-  <data name="Settings_ApplyButton" xml:space="preserve"><value>Apply</value></data>
   <data name="Settings_WindowHeading" xml:space="preserve"><value>Window:</value></data>
   <data name="Settings_WidthLabel" xml:space="preserve"><value>Width</value></data>
   <data name="Settings_HeightLabel" xml:space="preserve"><value>Height</value></data>
-  <data name="Settings_AppliedStatus" xml:space="preserve"><value>Settings applied.</value></data>
-  <data name="Settings_UnappliedTitle" xml:space="preserve"><value>Unapplied Changes</value></data>
-  <data name="Settings_UnappliedMessage" xml:space="preserve"><value>Close without applying your changes to the settings?</value></data>
-  <data name="Settings_DiscardButton" xml:space="preserve"><value>Close Without Applying</value></data>
   <data name="Settings_Language" xml:space="preserve"><value>Language</value></data>
-  <data name="Settings_LanguageNote" xml:space="preserve"><value>Restart the app for the change to take effect.</value></data>
+  <data name="Settings_LanguageNote" xml:space="preserve"><value>A language change takes effect after you restart the app.</value></data>
   <data name="Settings_ThemeLabel" xml:space="preserve"><value>Color Theme</value></data>
   <data name="Settings_ThemeSystem" xml:space="preserve"><value>Match Windows</value></data>
   <data name="Settings_ThemeLight" xml:space="preserve"><value>Light</value></data>

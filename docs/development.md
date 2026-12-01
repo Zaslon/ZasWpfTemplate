@@ -78,7 +78,6 @@ dotnet msbuild ZasWpfTemplate.csproj -t:Distclean
 OBS の［ウィンドウキャプチャ］は対象ウィンドウの HWND だけを取り込む。別ウィンドウとして生成される UI 要素は配信に映らないので、次の構成を取っている。
 
 - `MessageBox`・`ContextMenu`・`ComboBox` のドロップダウンは使わない。確認と警告は、本体の窓の中にある確認ダイアログの層（`MainViewModel.ModalOverlay`）に描く。
-- 設定ウィンドウはモーダルで本体を触れないので、確認は設定ウィンドウの中の層に出す（`SettingsViewModel.Confirm`）。
 - `ToolTip` も配信に映らないので、補助の説明にだけ使う。それが唯一の手掛かりになる情報は、画面上の文字や図形でも示す。
   未保存はヘッダの点と「未保存」の文字で示す。タイトルの `*` はタスクバーと Alt+Tab 用で、枠を消したウィンドウの中には描かれない。
 - 標準の枠は消してある（`WindowStyle="None"` と `WindowChrome`）。移動・最大化・最小化・閉じるは自前で持つ。ウィンドウの大きさは `settings.json` に覚える。
@@ -106,7 +105,12 @@ OBS の［ウィンドウキャプチャ］は対象ウィンドウの HWND だ�
   Tab では選択中の選択肢にだけ止まり、矢印キーでフォーカスと選択を同時に移す。
 - `Views/EditorContextMenuStyler.cs`: 入力欄の右クリックで WPF が開く標準メニューに、`Theme.xaml` の見た目を当てる。
 
-表示の設定（`ViewModels/DisplaySettingsViewModel.cs`）は設定ウィンドウの「表示」タブに置く。選んだ時点で反映するので、［適用］で反映する「一般」タブとはタブ単位で分け、［適用］・［キャンセル］の対象にしない。
+設定ウィンドウの項目は、どのタブも選んだ時点で反映する（ZasDesignSystem rules.md「設定は選んだ時点で反映する」）。［適用］・［キャンセル］は置かず、閉じるときに確かめもしない。
+
+- 配色と高コントラストはラジオボタンの Intent で、言語と窓の大きさは `SettingsViewModel.Changed` で `AppMediator` に届き、その場で `settings.json` に書く。表示の設定（`ViewModels/DisplaySettingsViewModel.cs`）は「表示」タブに置き、`DisplaySettingsViewModel.Changed` で届く。
+- 窓の大きさの入力欄は、フォーカスが外れたときか Enter で確定する。下限より小さい値は `AppMediator` が直して入力欄へ書き戻す。
+- 言語は保存だけして、画面は再起動まで変わらない（`x:Static` の文字列が窓を作るときに一度だけ読まれるため）。設定画面にその旨を書いてある。
+- 項目を足すときも同じく選んだ時点で反映する。［適用］を要る項目を混ぜない（rules.md「設定の反映方式を混在させない」）。
 
 ## テーマの制約
 
@@ -116,7 +120,7 @@ OBS の［ウィンドウキャプチャ］は対象ウィンドウの HWND だ�
   - Windows のハイコントラストがオンなら、それに従う。OS の色（`SystemColors`）で配色を組み立て、アプリの配色と高コントラストの設定は使わない（設定画面の選択肢も無効にする）。
   - そうでなく、設定の高コントラストがオンなら、白黒の配色にする。地の色は設定の配色で決まり、ライトなら白、ダークなら黒にする。
   - どちらでもなければ、設定の配色（OS に合わせる・ライト・ダーク）に従う。
-- 設定で配色か高コントラストを変えて［適用］すると、`AppMediator` が `HostCommand.ApplyTheme` を出し、`App` が `ThemePalette.Load` で配色の辞書を入れ替える。再起動は要らない。値を変えずに［適用］したときは入れ替えない。
+- 設定で配色か高コントラストを選ぶと、`AppMediator` が `HostCommand.ApplyTheme` を出し、`App` が `ThemePalette.Load` で配色の辞書を入れ替える。再起動は要らない。値が変わらないときは入れ替えない。
 - Windows のハイコントラストの切り替えと、その色やアプリ モードの変更は、`ThemePalette` が OS の通知を受けて読み直す。
 - **配色の辞書にあるキー（色・ブラシ）は `DynamicResource` で、それ以外（スタイル・アイコン・変換器・画面の中のキー）は `StaticResource` で引く**。`Theme.xaml` の中も画面の XAML もコードも同じ。
   - この約束のおかげで、配色を選び直すときは `ThemePalette.Load` を呼び直すだけで済む。配色の辞書だけを同じ位置で入れ替え、外見は読み直さない。

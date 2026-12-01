@@ -66,11 +66,10 @@
 
         <Border DockPanel.Dock="Bottom" Background="{DynamicResource FooterFill}" BorderBrush="{DynamicResource Divider}"
                 BorderThickness="0,1,0,0" Padding="{v:Space '24,14'}">
-            <!-- 戻る側を左、進む側を右に並べる（ZasDesignSystem rules.md「ボタンは戻る側を左、進む側を右に並べる」） -->
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button v:LocalizedText.Content="{x:Static res:Strings.Common_Cancel}" r:IntentTrigger.OnClick="WindowCloseRequested" />
-                <Button v:LocalizedText.Content="{x:Static res:Strings.Settings_ApplyButton}" Style="{StaticResource PrimaryButton}" r:IntentTrigger.OnClick="SettingsApplyRequested" Margin="0" />
-            </StackPanel>
+            <!-- どの設定も選んだ時点で反映する（ZasDesignSystem rules.md「設定は選んだ時点で反映する」）ので、
+                 ［適用］・［キャンセル］は置かず、閉じるだけにする。 -->
+            <Button v:LocalizedText.Content="{x:Static res:Strings.Common_Close}" r:IntentTrigger.OnClick="WindowCloseRequested"
+                    HorizontalAlignment="Right" Margin="0" />
         </Border>
 
         <!-- スクロール領域は窓の高さいっぱいまで使う。高さを固定すると
@@ -109,7 +108,6 @@
                                 </UniformGrid>
                             </v:SquircleBorder>
                         </v:HeadedRow>
-                        <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_LanguageNote}" Style="{StaticResource Label}" Margin="{v:Space '0,4,0,0'}" />
 
                         <!-- 高コントラストモード（ZasDesignSystem rules.md「高コントラストモード」）。地の白・黒は上の配色で決まる。
                              Windows のハイコントラストがオンの間はその色に従い、どちらの選択肢も使わない。 -->
@@ -145,8 +143,7 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 表示の設定（ZasDesignSystem rules.md「表示の設定を備える」）。このタブだけは選んだ時点で反映し、
-                 ［適用］・［キャンセル］の対象にしない。反映の仕方をタブ単位でそろえ、同じタブに混ぜない。 -->
+            <!-- 表示の設定（ZasDesignSystem rules.md「表示の設定を備える」）。 -->
             <TabItem v:LocalizedText.Header="{x:Static res:Strings.Settings_TabDisplay}" IsSelected="{Binding IsDisplayTabSelected, Mode=TwoWay}">
                 <ScrollViewer Style="{StaticResource SettingsPage}" DataContext="{Binding Display}">
                     <StackPanel>
@@ -185,11 +182,5 @@
             </TabItem>
         </TabControl>
     </DockPanel>
-
-    <!-- 確認の層。設定ウィンドウはモーダルで本体を触れないので、本体の確認の層ではなくこの窓の中に出す。 -->
-    <Border Background="{DynamicResource Scrim}"
-            Visibility="{Binding Confirm, Converter={StaticResource NullVis}}">
-        <ContentControl Content="{Binding Confirm}" />
-    </Border>
     </Grid>
 </Window>

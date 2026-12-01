@@ -31,7 +31,7 @@ public enum IntentKind
 #endif
 
     // ---- 設定 ----
-    SettingsRequested, SettingsApplyRequested, SettingsThemeSelected, SettingsHighContrastSelected,
+    SettingsRequested, SettingsThemeSelected, SettingsHighContrastSelected,
 
     // ---- ウィンドウ ----
     WindowCloseRequested, WindowBoundsChanged, WindowActivated, WindowStateChanged,
