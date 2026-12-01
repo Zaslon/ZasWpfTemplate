@@ -127,7 +127,7 @@ public sealed class AppRoot
                 popup?.Close();
                 break;
             case HostCommand.ApplyShellSize or HostCommand.ShowDragGhost or HostCommand.HideDragGhost
-                or HostCommand.FlashStatus:
+                or HostCommand.FlashStatus or HostCommand.ApplyTheme:
                 ViewCommandIssued?.Invoke(command);
                 break;
             default:

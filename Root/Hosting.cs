@@ -52,6 +52,8 @@ public abstract record HostCommand
     public sealed record ClosePopupLayer : HostCommand;
     /// <summary>ステータス文言が変わったことを一瞬光らせて知らせる（Storyboard の再生）。失敗なら光らせる色を変える。</summary>
     public sealed record FlashStatus(StatusSemantic Semantic) : HostCommand;
+    /// <summary>配色の辞書を入れ替える。アプリのリソースなので、起動中の窓すべてに掛かる。</summary>
+    public sealed record ApplyTheme(Services.AppTheme Theme) : HostCommand;
 }
 
 public interface IHostFactory

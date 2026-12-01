@@ -27,7 +27,7 @@ public sealed class AppSettings
     // null は表示言語の既定の書体（Strings.Meta_UIFontFamily）。
     public string? UiFontFamily { get; set; }
 
-    // 起動時にだけ反映する（ThemePalette）。
+    // 起動時と、設定の［適用］で反映する（ThemePalette）。
     public AppTheme Theme { get; set; } = AppTheme.System;
 
     // 画面の割り付け。枠の入れ子と、枠ごとに住む種類名（OverlayViewModel.Kind）を丸ごと持つ。

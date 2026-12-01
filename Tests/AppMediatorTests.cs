@@ -465,8 +465,22 @@ public class AppMediatorTests
         Assert.Equal(AppTheme.Dark, form.Theme);
         Assert.Equal(AppTheme.System, h.Services.Settings.Theme);
 
+        Assert.Empty(h.HostCommands.OfType<HostCommand.ApplyTheme>());
+
         h.Send(IntentKind.SettingsApplyRequested, from: h.AddHost(HostRole.Settings));
         Assert.Equal(AppTheme.Dark, h.Services.Settings.Theme);
+        // 再起動を待たず、適用した時点で配色を入れ替える。
+        Assert.Equal(new HostCommand.ApplyTheme(AppTheme.Dark), Assert.Single(h.HostCommands.OfType<HostCommand.ApplyTheme>()));
+    }
+
+    // 配色を変えずに適用しても、配色の辞書は入れ替えない（入れ替えのたびに全画面の色が引き直される）。
+    [Fact]
+    public void Settings_ApplyWithoutThemeChange_LeavesThePaletteAlone()
+    {
+        var h = new MediatorHarness();
+        OpenSettings(h);
+        h.Send(IntentKind.SettingsApplyRequested, from: h.AddHost(HostRole.Settings));
+        Assert.Empty(h.HostCommands.OfType<HostCommand.ApplyTheme>());
     }
 
     [Theory]

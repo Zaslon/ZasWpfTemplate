@@ -4,18 +4,18 @@
              xmlns:v="clr-namespace:ZasWpfTemplate.Views"
              xmlns:res="clr-namespace:ZasWpfTemplate.Resources">
 
-    <Grid Margin="16,12">
+    <Grid Margin="{v:Space '16,12'}">
         <!-- 一行だけの案内だと画面が壊れて見えるため、顔となるマークと操作案内を添える -->
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-            <v:SquircleBorder Width="46" Height="46" CornerRadius="12" Background="{StaticResource Panel}"
-                    BorderBrush="{StaticResource Divider}" BorderThickness="1" Margin="0,0,0,14"
+            <v:SquircleBorder Width="46" Height="46" CornerRadius="12" Background="{DynamicResource Panel}"
+                    BorderBrush="{DynamicResource Divider}" BorderThickness="1" Margin="{v:Space '0,0,0,14'}"
                     HorizontalAlignment="Center">
                 <Canvas Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Path Data="{StaticResource Icon_home}" Fill="{StaticResource Muted}" />
+                    <Path Data="{StaticResource Icon_home}" Fill="{DynamicResource Muted}" />
                 </Canvas>
             </v:SquircleBorder>
             <TextBlock Style="{StaticResource EmptyState}" Margin="0" v:LocalizedText.Text="{x:Static res:Strings.Home_EmptyTitle}" FontWeight="SemiBold" />
-            <TextBlock Style="{StaticResource EmptyState}" Margin="0,6,0,0" Opacity="0.75"
+            <TextBlock Style="{StaticResource EmptyState}" Margin="{v:Space '0,6,0,0'}" Opacity="0.75"
                        v:LocalizedText.Text="{x:Static res:Strings.Home_EmptyHint}" />
         </StackPanel>
     </Grid>
