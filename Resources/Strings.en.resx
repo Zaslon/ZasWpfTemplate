@@ -104,10 +104,12 @@
   <!-- Screens -->
   <data name="Home_Title" xml:space="preserve"><value>Home</value></data>
   <data name="Home_EmptyTitle" xml:space="preserve"><value>Start adding your screens here</value></data>
+  <!--#if (Memo)-->
   <data name="Memo_Title" xml:space="preserve"><value>Memo</value></data>
   <data name="Memo_ButtonTooltip" xml:space="preserve"><value>Open the memo, or bring it to the front</value></data>
   <data name="Memo_Placeholder" xml:space="preserve"><value>Nothing written here is saved to a file</value></data>
-  <data name="Home_EmptyHint" xml:space="preserve"><value>See "Adding a screen" in the README</value></data>
+  <!--#endif-->
+  <data name="Home_EmptyHint" xml:space="preserve"><value>See "Adding a screen" in docs/development.md</value></data>
 
   <!-- Dock -->
   <data name="Dock_EmptyHint" xml:space="preserve"><value>Drag a tab here</value></data>

@@ -106,11 +106,13 @@ public class ViewSmokeTests
         Build(() => new ChoiceOverlay { DataContext = new ChoiceViewModel(spec) }, 800, 600);
     });
 
+#if (Memo)
     [Fact]
     public void MemoPanel_BuildsAndLaysOut() => AppThread.Run(() =>
     {
         Build(() => new MemoPanel { DataContext = new MemoViewModel() }, 360, 400);
     });
+#endif
 
     [Fact]
     public void SettingsWindow_RadioGroupStopsOnceForTab() => AppThread.Run(() =>

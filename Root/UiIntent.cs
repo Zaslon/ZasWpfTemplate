@@ -25,8 +25,10 @@ public enum IntentKind
     // ---- モーダル（確認ダイアログ）----
     ConfirmChoiceSelected, ModalDismissRequested,
 
+#if (Memo)
     // ---- 画面の中身（見本のメモ）----
     MemoEdited,
+#endif
 
     // ---- 設定 ----
     SettingsRequested, SettingsApplyRequested, SettingsThemeSelected,

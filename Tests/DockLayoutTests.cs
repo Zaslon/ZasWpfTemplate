@@ -24,6 +24,7 @@ public class DockLayoutTests
 
     // ---- 起動時の組み立て ------------------------------------------------------------
 
+#if (Memo)
     [Fact]
     public void NoSettings_StartsWithHomeLeftAndMemoRight()
     {
@@ -33,6 +34,16 @@ public class DockLayoutTests
         Assert.Equal((DockAxis.Columns, 0.5), (root.Axis, root.Ratio));
         Assert.Equal(new Dictionary<string, int> { [nameof(HomeViewModel)] = 1, [nameof(MemoViewModel)] = 2 }, layout.Homes);
     }
+#else
+    [Fact]
+    public void NoSettings_StartsWithHomeOnly()
+    {
+        var (layout, _, _) = New();
+
+        Assert.IsType<DockLeaf>(layout.Root);
+        Assert.Equal(new Dictionary<string, int> { [nameof(HomeViewModel)] = 1 }, layout.Homes);
+    }
+#endif
 
     [Fact]
     public void TooDeepSettings_FallBackToDefault()

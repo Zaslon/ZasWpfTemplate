@@ -25,9 +25,11 @@
             <DataTemplate DataType="{x:Type vm:HomeViewModel}">
                 <v:HomePanel />
             </DataTemplate>
+            <!--#if (Memo)-->
             <DataTemplate DataType="{x:Type vm:MemoViewModel}">
                 <v:MemoPanel />
             </DataTemplate>
+            <!--#endif-->
             <DataTemplate DataType="{x:Type vm:ChoiceViewModel}">
                 <ov:ChoiceOverlay />
             </DataTemplate>

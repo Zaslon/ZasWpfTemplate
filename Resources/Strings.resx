@@ -105,10 +105,12 @@
   <!-- Screens -->
   <data name="Home_Title" xml:space="preserve"><value>ホーム</value></data>
   <data name="Home_EmptyTitle" xml:space="preserve"><value>ここから画面を足していきます</value></data>
+  <!--#if (Memo)-->
   <data name="Memo_Title" xml:space="preserve"><value>メモ</value></data>
   <data name="Memo_ButtonTooltip" xml:space="preserve"><value>メモを開きます（開いていれば前に出します）</value></data>
   <data name="Memo_Placeholder" xml:space="preserve"><value>ここに書いた内容はファイルに保存されません</value></data>
-  <data name="Home_EmptyHint" xml:space="preserve"><value>画面の足し方は README の「画面を足す」を参照してください</value></data>
+  <!--#endif-->
+  <data name="Home_EmptyHint" xml:space="preserve"><value>画面の足し方は docs/development.md の「画面を足す」を参照してください</value></data>
 
   <!-- Dock -->
   <data name="Dock_EmptyHint" xml:space="preserve"><value>タブをここへ運べます</value></data>

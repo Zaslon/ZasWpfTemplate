@@ -30,6 +30,7 @@ public sealed class HomeViewModel : OverlayViewModel
     public HomeViewModel() => Title = Strings.Home_Title;
 }
 
+#if (Memo)
 /// <summary>
 /// 見本のメモ。ファイルには書き出さず、書いた内容があれば未保存として扱う
 /// （閉じる・終了するときに確認が出る）。
@@ -49,6 +50,7 @@ public sealed class MemoViewModel : OverlayViewModel
 
     public bool HasChanges => Text.Length > 0;
 }
+#endif
 
 /// <summary>
 /// 設定ウィンドウ（SettingsWindow）の入力欄の入れ物。タブ束にもオーバーレイ層にも入らない。

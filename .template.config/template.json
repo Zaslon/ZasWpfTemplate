@@ -16,6 +16,14 @@
     "7A1B4C31-9D2E-4F58-9A61-2B0C6E7D5A10",
     "29D76701-3EE9-48E2-8D4B-05116D72138C"
   ],
+  "symbols": {
+    "Memo": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "false",
+      "description": "見本の画面「メモ」（書くと未保存になるタブ）と、それを開くツールバーのボタンを入れる"
+    }
+  },
   "sources": [
     {
       "exclude": [
@@ -23,13 +31,30 @@
         ".vs/**",
         ".claude/**",
         ".template.config/**",
+        "Directory.Build.props",
         "LICENSE",
+        "README.md",
+        "scripts/**",
         "**/bin/**",
         "**/obj/**",
         "**/*.user",
         "**/*.filelist",
         "**/*.lock.json"
+      ],
+      "modifiers": [
+        {
+          "condition": "(!Memo)",
+          "exclude": [
+            "Views/MemoPanel.xaml",
+            "Views/MemoPanel.xaml.cs",
+            "Tests/MemoTests.cs"
+          ]
+        }
       ]
+    },
+    {
+      "source": "./.template.config/app/",
+      "target": "./"
     }
   ]
 }

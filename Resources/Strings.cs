@@ -124,9 +124,11 @@ public static class Strings
     public static string Home_EmptyTitle => Get();
     public static string Home_EmptyHint => Get();
 
+#if (Memo)
     public static string Memo_Title => Get();
     public static string Memo_ButtonTooltip => Get();
     public static string Memo_Placeholder => Get();
+#endif
 
     public static string Dock_EmptyHint => Get();
     public static string Dock_CloseAreaButton => Get();

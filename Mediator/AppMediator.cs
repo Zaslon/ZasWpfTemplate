@@ -67,13 +67,17 @@ public sealed class AppMediator
 
     public DragPhase Drag => _drag.Phase;
 
-    /// <summary>書きかけを持つ画面（見本ではメモ）の状態。画面が開いていなければ NoDocument。</summary>
+    /// <summary>書きかけを持つ画面の状態。画面が開いていなければ NoDocument。</summary>
+#if (Memo)
     public DocPhase Doc => OpenOf<MemoViewModel>() switch
     {
         null => DocPhase.NoDocument,
         { HasChanges: true } => DocPhase.Dirty,
         _ => DocPhase.Clean,
     };
+#else
+    public DocPhase Doc => DocPhase.NoDocument;
+#endif
 
     /// <summary>裁定で決まった描画パラメータの更新要求。DockPresenter が受ける。</summary>
     public event Action<DragEffect>? DragEffectIssued;
@@ -98,7 +102,9 @@ public sealed class AppMediator
     {
         _starting = true;
         ShowOverlay(new HomeViewModel());
+#if (Memo)
         ShowOverlay(new MemoViewModel());
+#endif
         ApplyDisplayState();
 
         // 標準の枠が無いので OS は大きさを覚えてくれない。前回閉じたときの大きさをここで復元する。
@@ -247,10 +253,12 @@ public sealed class AppMediator
                 if (payload is OverlayViewModel focus && _layout.LeafOf(focus) is not null) Reveal(focus);
                 break;
 
+#if (Memo)
             case IntentKind.MemoEdited:
                 // 中身は入力欄が TwoWay で書き込み済み。裁定を 1 回通して未保存の印を引き直させるだけ。
                 break;
 
+#endif
             case IntentKind.ConfirmChoiceSelected:
                 Choose(payload as int? ?? -1);
                 break;
@@ -523,7 +531,9 @@ public sealed class AppMediator
     /// 書きかけを持つ画面を足したら、ここに 1 行足す。</summary>
     private static string? UnsavedMessageOf(OverlayViewModel vm) => vm switch
     {
+#if (Memo)
         MemoViewModel { HasChanges: true } memo => string.Format(Strings.App_UnsavedTabMessage, memo.Title),
+#endif
         _ => null,
     };
 
@@ -535,9 +545,11 @@ public sealed class AppMediator
             case AppCommand.ShowHome:
                 ShowTool(() => new HomeViewModel());
                 break;
+#if (Memo)
             case AppCommand.ShowMemo:
                 ShowTool(() => new MemoViewModel());
                 break;
+#endif
             case AppCommand.ShowSettings:
                 ShowSettings();
                 break;
@@ -777,7 +789,9 @@ public sealed class AppMediator
     public IReadOnlyList<MenuActionSpec> BuildViewMenu() => new[]
     {
         Screen(Strings.Home_Title, AppCommand.ShowHome, 'H'),
+#if (Memo)
         Screen(Strings.Memo_Title, AppCommand.ShowMemo, 'M'),
+#endif
         new MenuActionSpec(Strings.Display_Title, "", IntentKind.OpenScreenRequested, AppCommand.ShowDisplaySettings,
             CanExecute(AppCommand.ShowDisplaySettings), false, true, AccessKey: 'D', Ellipsis: true, GroupStart: true),
         // Ctrl＋ホイールは画面上に手掛かりが無いので、同じ操作をここにも置く。

@@ -14,7 +14,7 @@ OBS で画面を配信しながら使うことを前提に、確認ダイアロ�
 - 配色はダークとライト。UI 文字列は日本語と英語。
 - 未保存の変更はヘッダに印を出し、閉じる・終了するときに確かめる。
 - 拾いそこねた例外は `error.log` に残し、確認ダイアログで知らせてアプリを続ける。
-- 見本の画面として「ホーム」（閉じられない据え置きの画面）と「メモ」（書くと未保存になる画面）を置いてある。
+- 見本の画面として「ホーム」（閉じられない据え置きの画面）を置いてある。`--memo` を付けると「メモ」（書くと未保存になる画面）も入る。
 
 ## テンプレートから作る
 
@@ -32,6 +32,12 @@ OBS で画面を配信しながら使うことを前提に、確認ダイアロ�
    dotnet new zaswpf -n MyApp
    ```
 
+   次の任意項目は、付けたときだけ入る。付けなければ、そのコードは生成物に残らない。
+
+   | 引数 | 入るもの |
+   | --- | --- |
+   | `--memo` | 見本の画面「メモ」と、それを開くツールバーのボタン。書きかけの確認（未保存の印・閉じるときの確認）の実例になる。 |
+
 3. 作ったフォルダでビルドして起動する。
 
    ```
@@ -42,28 +48,22 @@ OBS で画面を配信しながら使うことを前提に、確認ダイアロ�
 
 テンプレートを外すときは `dotnet new uninstall <このリポジトリのフォルダ>` を実行する。
 
-## 画面を足す
+生成したアプリには、アプリ用の `README.md`（名前と設定の置き場だけを書いたひな形）と `docs/development.md` が入る。この README と `LICENSE` は入らない。画面の足し方は `docs/development.md` の「画面を足す」にある。
 
-入力は View から Intent として根（`Root/AppRoot.cs`）へ上がり、`Mediator/AppMediator.cs` が裁定する。View は判断を持たず、ViewModel は描画パラメータの入れ物になる。
-画面を 1 つ足すときは、次の箇所に手を入れる。例は `NotesViewModel` という画面を足す場合。
+## テンプレートを直す
 
-1. `ViewModels/OverlayViewModels.cs` に `OverlayViewModel` の派生クラス `NotesViewModel` を足し、コンストラクタで `Title` を設定する。
-2. `Mediator/ScreenRegistry.cs` の表に `new("NotesViewModel", PrefersFloating, IsPinned)` の行を足す。
-   - `PrefersFloating` が真なら、行き先を覚えていないときに独立ウィンドウで開く。
-   - `IsPinned` が真なら、タブを閉じられない。
-   - 表に無い画面は既定の規則で黙って動く。登録漏れは `Tests/MediatorRulesTests.cs` の `Registry_CoversExactlyAllScreens` が見つける。
-3. `Views/NotesPanel.xaml` に `UserControl` を作り、`App.xaml` に `NotesViewModel` と `NotesPanel` を結ぶ `DataTemplate` を足す。
-4. 開く入口を足す。
-   - `Mediator/Contracts.cs` の `AppCommand` に `ShowNotes` を足す。
-   - `Mediator/CommandGate.cs` に `ShowNotes` の可否を足す。
-   - `AppMediator.OpenScreen` に `case AppCommand.ShowNotes: ShowTool(() => new NotesViewModel());` を足す。開いていればそのタブを前に出す。
-   - `AppMediator.BuildViewMenu` に `Screen(...)` の行を足す。ツールバーにも置くなら、`Views/MainWindow.xaml` に `r:IntentTrigger.OnClick="OpenScreenRequested"` のボタンを足す。
-5. UI 文字列を足す。`Resources/Strings.cs` のプロパティと、`Strings.resx`・`Strings.en.resx`・`Strings.template.resx` の 3 つにキーを足す。
-6. 画面から裁定を求める操作があれば、`Root/UiIntent.cs` の `IntentKind` に種類を足す。View からは `RaiseIntent` か `r:IntentTrigger.OnClick` で上げ、`AppMediator.Route` で受ける。
-7. 書きかけを持つ画面なら、`AppMediator.UnsavedMessageOf` に確認文を返す行を足し、`AppMediator.Doc` がその画面の状態を返すようにする。
-8. 初回起動の割り付けに置くなら、`ViewModels/DockLayout.cs` の `Fresh` と `AppMediator.Start` に足す。
+このリポジトリは、任意項目をすべて入れた形でビルドし、テストする（`Directory.Build.props` が `Memo` を定義する）。
 
-見本の画面が要らなくなったら、`MemoViewModel`・`Views/MemoPanel.xaml`・`Tests/MemoTests.cs` と、上の各箇所にある `Memo` の行を消す。
+- 任意項目のコードは、C# では `#if (Memo)`、XAML と resx では `<!--#if (Memo)-->` で囲む。`dotnet new` が引数で評価し、囲みの行ごと消す。
+- 任意項目だけのファイルは、`.template.config/template.json` の `modifiers` で外す。
+- 任意項目を足すときは、`template.json` の `symbols`、`.template.config/dotnetcli.host.json` の引数名、`Directory.Build.props` の定義、`scripts/verify-template.ps1` の組み合わせの 4 か所に足す。
+- 生成したアプリの README は `.template.config/app/README.md` から作る。
+- 直したら `scripts/verify-template.ps1` を実行する。組み合わせごとにアプリを生成し、条件の記法の消し残しを調べ、テストを通す。テンプレートは一時フォルダのハイブに入れるので、入れてあるテンプレートには触れない。
+
+  ```
+  powershell -File scripts\verify-template.ps1
+  ```
+
 
 ## 設定と記録
 
@@ -74,7 +74,7 @@ OBS で画面を配信しながら使うことを前提に、確認ダイアロ�
 
 ## ドキュメント
 
-- [開発者向け](docs/development.md): ビルドとテスト、版、配布用の実行ファイル、OBS 前提の実装制約、テーマの制約。
+- [開発者向け](docs/development.md): ビルドとテスト、画面の足し方、版、配布用の実行ファイル、OBS 前提の実装制約、テーマの制約。
 
 ## ライセンス
 

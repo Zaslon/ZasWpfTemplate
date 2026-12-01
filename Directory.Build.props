@@ -1,0 +1,9 @@
+<Project>
+  <!-- テンプレートのリポジトリ自身は任意項目をすべて入れた形でビルドし、テストする。
+       dotnet new は #if (Memo) を引数で評価して行ごと消すので、生成したアプリはこの定義を要らない。
+       このファイルは .template.config/template.json で生成物から外してある。
+       任意項目を足したら、ここにも記号を足す。 -->
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);Memo</DefineConstants>
+  </PropertyGroup>
+</Project>

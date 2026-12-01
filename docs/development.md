@@ -18,6 +18,29 @@ dotnet test ZasWpfTemplate.sln
 - 利用者の `%APPDATA%\ZasWpfTemplate`（`settings.json`・`error.log`）には触れない。テストは起動時に置き場（`Services/AppDataDir.cs`）を一時フォルダへ向け直す。
   **`%APPDATA%` の下に新しいファイルを置くときは、必ず `AppDataDir` を通してパスを作ること**。直に組むと、テストが利用者の実データを読み書きする。
 
+## 画面を足す
+
+入力は View から Intent として根（`Root/AppRoot.cs`）へ上がり、`Mediator/AppMediator.cs` が裁定する。View は判断を持たず、ViewModel は描画パラメータの入れ物になる。
+画面を 1 つ足すときは、次の箇所に手を入れる。例は `NotesViewModel` という画面を足す場合。
+
+1. `ViewModels/OverlayViewModels.cs` に `OverlayViewModel` の派生クラス `NotesViewModel` を足し、コンストラクタで `Title` を設定する。
+2. `Mediator/ScreenRegistry.cs` の表に `new("NotesViewModel", PrefersFloating, IsPinned)` の行を足す。
+   - `PrefersFloating` が真なら、行き先を覚えていないときに独立ウィンドウで開く。
+   - `IsPinned` が真なら、タブを閉じられない。
+   - 表に無い画面は既定の規則で黙って動く。登録漏れは `Tests/MediatorRulesTests.cs` の `Registry_CoversExactlyAllScreens` が見つける。
+3. `Views/NotesPanel.xaml` に `UserControl` を作り、`App.xaml` に `NotesViewModel` と `NotesPanel` を結ぶ `DataTemplate` を足す。
+4. 開く入口を足す。
+   - `Mediator/Contracts.cs` の `AppCommand` に `ShowNotes` を足す。
+   - `Mediator/CommandGate.cs` に `ShowNotes` の可否を足す。
+   - `AppMediator.OpenScreen` に `case AppCommand.ShowNotes: ShowTool(() => new NotesViewModel());` を足す。開いていればそのタブを前に出す。
+   - `AppMediator.BuildViewMenu` に `Screen(...)` の行を足す。ツールバーにも置くなら、`Views/MainWindow.xaml` に `r:IntentTrigger.OnClick="OpenScreenRequested"` のボタンを足す。
+5. UI 文字列を足す。`Resources/Strings.cs` のプロパティと、`Strings.resx`・`Strings.en.resx`・`Strings.template.resx` の 3 つにキーを足す。
+6. 画面から裁定を求める操作があれば、`Root/UiIntent.cs` の `IntentKind` に種類を足す。View からは `RaiseIntent` か `r:IntentTrigger.OnClick` で上げ、`AppMediator.Route` で受ける。
+7. 書きかけを持つ画面なら、`AppMediator.UnsavedMessageOf` に確認文を返す行を足し、`AppMediator.Doc` がその画面の状態を返すようにする。
+8. 初回起動の割り付けに置くなら、`ViewModels/DockLayout.cs` の `Fresh` と `AppMediator.Start` に足す。
+
+見本のメモ（`dotnet new` で `--memo` を付けたときだけ入る）が要らなくなったら、`MemoViewModel`・`Views/MemoPanel.xaml`・`Tests/MemoTests.cs` と、上の各箇所にある `Memo` の行を消す。`AppMediator.Doc` は `DocPhase.NoDocument` を返すようにし、`DockLayout.Fresh` はホームだけの 1 枠にする。
+
 ## 版
 
 `ZasWpfTemplate.csproj` の `VersionMajor`・`VersionMinor` と、`version.patch.txt` のパッチ番号で版を組む。

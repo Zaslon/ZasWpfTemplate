@@ -27,7 +27,9 @@ public sealed class ShellPresenter
     private void Refresh()
     {
         var m = _mediator;
+#if (Memo)
         _state.CanShowMemo = m.CanExecute(AppCommand.ShowMemo);
+#endif
 
         // 中身が同じなら差し替えない。MenuButton は Items が変わると開いている一覧を畳むので、
         // 一覧を開いたこと自体で起きる裁定のたびに差し替えると、開いた瞬間に閉じてしまう。
