@@ -117,7 +117,11 @@ OBS の［ウィンドウキャプチャ］は対象ウィンドウの HWND だ�
 - 同じ理由で、`Theme.xaml` の中に色の値を書かない。同じ辞書の中の参照はビルド時に結び付く。`Tests/ThemePaletteTests.cs` がこの 2 つを検査する。
 - `App.xaml` の `DataTemplate` からは `Theme.xaml` のキーを `StaticResource` で引けない。`App.xaml` を読む時点ではまだ登録されておらず、起動直後に `XamlParseException` で落ちる。画面の中身は画面ごとの `UserControl` に置く。
 - `Dark.xaml` と `Light.xaml` は同じキーを持つ。片方にしか無いキーは、その配色のときだけ見つからずに落ちる。
-- 既定の TextBlock スタイルは文字色を本文色に固定する。ボタンの中身のように親の文字色を継がせたい TextBlock には、空のスタイルを明示する（`Views/LocalizedText.cs` の `BuildTextBlock`）。
+- 既定の TextBlock スタイルは文字色を本文色に固定する。`App` のリソースにある暗黙のスタイルなので、`ContentPresenter` が文字列から作る TextBlock にも掛かる。
+  - 塗りや状態で文字色を変える部品のテンプレートでは、`ContentPresenter.Resources` に `<Style TargetType="TextBlock" BasedOn="{StaticResource InheritText}" />` を置き、部品の `Foreground` を継がせる。
+  - 置き場所は `ContentPresenter.Resources` に限る。`ContentPresenter` が作る TextBlock は、暗黙のスタイルを探すときにテンプレートの中の祖先（枠の `Border` など）を見ず、`ContentPresenter` の次はアプリのリソースへ飛ぶ。祖先の Resources に置いても効かない。
+  - ダークでは本文色と塗りの上の文字色（`OnFill`）がどちらも白に近く、継ぎ漏れに目で気付けない。`Tests/ThemePaletteTests.cs` の `LabeledControls_TextInheritsColorFromTheTemplate` が、文字を載せる部品（ボタン・チェックボックス・一覧の行・タブ・メニューの項目・ToolTip）のスタイルをすべてたどり、文字色の出どころが継承であることを確かめる。スタイルを足せば自動で対象に入る。
+  - コードで作る TextBlock は、空のスタイルを明示して同じことをする（`Views/LocalizedText.cs` の `BuildTextBlock`）。
 - 影とぼかし（`DropShadowEffect` などの `Effect`）は使わない。ビットマップ化されて文字がにじみ、キャプチャの画質が落ちる。奥行きは面の明暗と枠線で表す。
 - 一覧の行やメニューの項目のホバーは、置いた面の一段上の階調（`RowHover`）で塗る。`Panel` で塗る器（`PanelSurface`・`Card` など）は `Style.Resources` で `RowHover` を `RowHoverOnPanelColor` に差し替え、中の部品は `RowHover` を `DynamicResource` で引く。`StaticResource` で引くと差し替えが届かない。`Tests/ThemePaletteTests.cs` が検査する。
 - ボタンのホバーと押下で文字に下線を引かない。Windows の標準のボタンには付かず、リンクと紛れる。
