@@ -34,17 +34,17 @@ public sealed class AppDataTests : IDisposable
     public void Settings_Missing_LoadsDefaults()
     {
         var s = AppSettings.Load();
-        Assert.Equal((Languages.Default, AppTheme.System, 1.0), (s.Language, s.Theme, s.FontScale));
+        Assert.Equal((Languages.Default, AppTheme.System, false, 1.0), (s.Language, s.Theme, s.HighContrast, s.FontScale));
     }
 
     [Fact]
     public void Settings_RoundTrip_WritesEnumsByName()
     {
-        new AppSettings { Theme = AppTheme.Dark, FontScale = 1.5, Language = "en" }.Save();
+        new AppSettings { Theme = AppTheme.Dark, HighContrast = true, FontScale = 1.5, Language = "en" }.Save();
 
         Assert.Contains("\"Dark\"", File.ReadAllText(PathOf("settings.json")));
         var loaded = AppSettings.Load();
-        Assert.Equal((AppTheme.Dark, 1.5, "en"), (loaded.Theme, loaded.FontScale, loaded.Language));
+        Assert.Equal((AppTheme.Dark, true, 1.5, "en"), (loaded.Theme, loaded.HighContrast, loaded.FontScale, loaded.Language));
     }
 
     [Fact]

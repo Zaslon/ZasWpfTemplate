@@ -21,7 +21,7 @@ internal static class AppThread
         {
             var app = new App();
             app.InitializeComponent();
-            ZasWpfTemplate.Views.ThemePalette.Load(app, ZasWpfTemplate.Services.AppTheme.Dark);
+            ZasWpfTemplate.Views.ThemePalette.Load(app, ZasWpfTemplate.Services.AppTheme.Dark, highContrast: false);
             dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
             ready.Set();
             System.Windows.Threading.Dispatcher.Run();

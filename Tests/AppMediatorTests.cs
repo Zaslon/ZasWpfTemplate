@@ -470,7 +470,24 @@ public class AppMediatorTests
         h.Send(IntentKind.SettingsApplyRequested, from: h.AddHost(HostRole.Settings));
         Assert.Equal(AppTheme.Dark, h.Services.Settings.Theme);
         // 再起動を待たず、適用した時点で配色を入れ替える。
-        Assert.Equal(new HostCommand.ApplyTheme(AppTheme.Dark), Assert.Single(h.HostCommands.OfType<HostCommand.ApplyTheme>()));
+        Assert.Equal(new HostCommand.ApplyTheme(AppTheme.Dark, false), Assert.Single(h.HostCommands.OfType<HostCommand.ApplyTheme>()));
+    }
+
+    // 高コントラストも配色と同じく［適用］で反映する。
+    [Fact]
+    public void Settings_HighContrastIntentChangesOnlyTheFormUntilApplied()
+    {
+        var h = new MediatorHarness();
+        var form = OpenSettings(h);
+
+        h.Send(IntentKind.SettingsHighContrastSelected, "True");
+        Assert.True(form.HighContrast);
+        Assert.False(h.Services.Settings.HighContrast);
+        Assert.Empty(h.HostCommands.OfType<HostCommand.ApplyTheme>());
+
+        h.Send(IntentKind.SettingsApplyRequested, from: h.AddHost(HostRole.Settings));
+        Assert.True(h.Services.Settings.HighContrast);
+        Assert.Equal(new HostCommand.ApplyTheme(AppTheme.System, true), Assert.Single(h.HostCommands.OfType<HostCommand.ApplyTheme>()));
     }
 
     // 配色を変えずに適用しても、配色の辞書は入れ替えない（入れ替えのたびに全画面の色が引き直される）。

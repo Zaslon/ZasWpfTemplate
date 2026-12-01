@@ -276,6 +276,10 @@ public sealed class AppMediator
                 if (_settingsState is { } themeForm && payload is string th && Enum.TryParse<AppTheme>(th, out var theme))
                     themeForm.Theme = theme;
                 break;
+            case IntentKind.SettingsHighContrastSelected:
+                if (_settingsState is { } contrastForm && payload is string hc && bool.TryParse(hc, out var highContrast))
+                    contrastForm.HighContrast = highContrast;
+                break;
 
             case IntentKind.WindowCloseRequested:
                 OnWindowClose(intent);
@@ -760,10 +764,11 @@ public sealed class AppMediator
     {
         var s = Settings;
         s.Language = form.Language;
-        if (s.Theme != form.Theme)
+        if (s.Theme != form.Theme || s.HighContrast != form.HighContrast)
         {
             s.Theme = form.Theme;
-            Queue(new HostCommand.ApplyTheme(s.Theme));
+            s.HighContrast = form.HighContrast;
+            Queue(new HostCommand.ApplyTheme(s.Theme, s.HighContrast));
         }
         s.WindowWidth = Math.Max(form.WindowWidth, MinWindowWidth);
         s.WindowHeight = Math.Max(form.WindowHeight, MinWindowHeight);

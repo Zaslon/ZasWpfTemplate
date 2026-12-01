@@ -30,6 +30,9 @@ public sealed class AppSettings
     // 起動時と、設定の［適用］で反映する（ThemePalette）。
     public AppTheme Theme { get; set; } = AppTheme.System;
 
+    // 高コントラストモード（ZasDesignSystem rules.md「高コントラストモード」）。真の間は Theme より優先し、白黒の配色にする。
+    public bool HighContrast { get; set; }
+
     // 画面の割り付け。枠の入れ子と、枠ごとに住む種類名（OverlayViewModel.Kind）を丸ごと持つ。
     // 読めないときは既定の割り付けから始める（DockLayout.Fresh）。
     public DockNodeSettings? Layout { get; set; }
