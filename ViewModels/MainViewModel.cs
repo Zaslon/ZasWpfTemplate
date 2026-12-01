@@ -64,9 +64,11 @@ public sealed class MainViewModel : ViewModelBase
 
     // ---- ボタンの有効・無効（ShellPresenter が Mediator の裁定を写す）----------------
 
+#if (Memo)
     private bool _canShowMemo;
 
     public bool CanShowMemo { get => _canShowMemo; internal set => Set(ref _canShowMemo, value); }
+#endif
 
     // ---- ヘッダの階層メニュー（ShellPresenter が Mediator の組んだ項目を写す）----------
 

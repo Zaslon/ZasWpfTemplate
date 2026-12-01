@@ -133,16 +133,20 @@ public class AppMediatorTests
 
     // 成功・情報は強調しない（ZasDesignSystem implementation/common.md「ステータスバー」：Interruption 0・1 は強調しない）。
     [Fact]
-    public void SuccessStatus_IsShownWithoutFlashing()
+    public void InfoStatus_IsShownWithoutFlashing()
     {
-        var h = new MediatorHarness();
-        OpenSettings(h);
-        h.HostCommands.Clear();
+        try
+        {
+            var h = new MediatorHarness();
+            h.HostCommands.Clear();
 
-        h.Send(IntentKind.SettingsApplyRequested, from: h.AddHost(HostRole.Settings));
+            h.Send(IntentKind.ZoomFontRequested, 1);
 
-        Assert.Equal((Strings.Settings_AppliedStatus, StatusSemantic.Success), (h.State.Status, h.State.StatusSemantic));
-        Assert.DoesNotContain(h.HostCommands, c => c is HostCommand.FlashStatus);
+            Assert.Equal(StatusSemantic.Info, h.State.StatusSemantic);
+            Assert.NotNull(h.State.Status);
+            Assert.DoesNotContain(h.HostCommands, c => c is HostCommand.FlashStatus);
+        }
+        finally { FontScaleState.Instance.Scale = 1.0; }
     }
 
     // ---- 文字サイズ ------------------------------------------------------------------
@@ -437,42 +441,74 @@ public class AppMediatorTests
         Assert.Single(h.HostCommands.OfType<HostCommand.OpenSettings>());
     }
 
+    // どの設定も選んだ時点で反映する（ZasDesignSystem rules.md「設定は選んだ時点で反映する」）。
     [Fact]
-    public void SettingsApply_ClampsWindowSizeWritesAndCloses()
+    public void Settings_WindowSizeIsClampedWrittenAndAppliedAtOnce()
     {
         var h = new MediatorHarness();
         var form = OpenSettings(h);
+
         form.WindowWidth = 100;
         form.WindowHeight = 100;
-        form.Language = "en";
-        var settingsHost = h.AddHost(HostRole.Settings);
-
-        h.Send(IntentKind.SettingsApplyRequested, from: settingsHost);
 
         var s = h.Services.Settings;
-        Assert.Equal((900.0, 600.0, "en"), (s.WindowWidth, s.WindowHeight, s.Language));
-        Assert.Contains(new HostCommand.CloseHost(settingsHost.HostId), h.HostCommands);
+        Assert.Equal((900.0, 600.0), (s.WindowWidth, s.WindowHeight));
+        // 下限で直した値を入力欄にも見せる。
+        Assert.Equal((900.0, 600.0), (form.WindowWidth, form.WindowHeight));
         Assert.Equal(new HostCommand.ApplyShellSize(900, 600), h.HostCommands.OfType<HostCommand.ApplyShellSize>().Last());
     }
 
     [Fact]
-    public void Settings_ThemeIntentChangesOnlyTheFormUntilApplied()
+    public void Settings_LanguageIsWrittenAtOnce()
+    {
+        var h = new MediatorHarness();
+        var form = OpenSettings(h);
+        form.Language = "en";
+        Assert.Equal("en", h.Services.Settings.Language);
+    }
+
+    [Fact]
+    public void Settings_ThemeIsAppliedAtOnce()
     {
         var h = new MediatorHarness();
         var form = OpenSettings(h);
 
         h.Send(IntentKind.SettingsThemeSelected, nameof(AppTheme.Dark));
-        Assert.Equal(AppTheme.Dark, form.Theme);
-        Assert.Equal(AppTheme.System, h.Services.Settings.Theme);
 
-        h.Send(IntentKind.SettingsApplyRequested, from: h.AddHost(HostRole.Settings));
+        Assert.Equal(AppTheme.Dark, form.Theme);
         Assert.Equal(AppTheme.Dark, h.Services.Settings.Theme);
+        Assert.Equal(new HostCommand.ApplyTheme(AppTheme.Dark, false), Assert.Single(h.HostCommands.OfType<HostCommand.ApplyTheme>()));
     }
 
+    [Fact]
+    public void Settings_HighContrastIsAppliedAtOnce()
+    {
+        var h = new MediatorHarness();
+        var form = OpenSettings(h);
+
+        h.Send(IntentKind.SettingsHighContrastSelected, "True");
+
+        Assert.True(form.HighContrast);
+        Assert.True(h.Services.Settings.HighContrast);
+        Assert.Equal(new HostCommand.ApplyTheme(AppTheme.System, true), Assert.Single(h.HostCommands.OfType<HostCommand.ApplyTheme>()));
+    }
+
+    // 選び直しても値が変わらなければ、配色の辞書は入れ替えない（入れ替えのたびに全画面の色が引き直される）。
+    [Fact]
+    public void Settings_ChoosingTheSameTheme_LeavesThePaletteAlone()
+    {
+        var h = new MediatorHarness();
+        OpenSettings(h);
+        h.Send(IntentKind.SettingsThemeSelected, nameof(AppTheme.System));
+        h.Send(IntentKind.SettingsHighContrastSelected, "False");
+        Assert.Empty(h.HostCommands.OfType<HostCommand.ApplyTheme>());
+    }
+
+    // 反映済みなので、閉じるときに確かめない。
     [Theory]
-    [InlineData(IntentKind.WindowCloseRequested)]   // ［キャンセル］と ×
+    [InlineData(IntentKind.WindowCloseRequested)]   // ［閉じる］と ×
     [InlineData(IntentKind.CancelRequested)]        // Esc
-    public void Settings_ClosingWithUnappliedChanges_AsksInsideTheSettingsWindow(IntentKind close)
+    public void Settings_ClosesAtOnceAfterChanges(IntentKind close)
     {
         var h = new MediatorHarness();
         var form = OpenSettings(h);
@@ -481,47 +517,23 @@ public class AppMediatorTests
 
         h.Send(close, from: window);
 
-        // 設定ウィンドウはモーダルなので、確認は本体ではなく設定ウィンドウの中に出す。
-        Assert.Equal(Strings.Settings_DiscardButton, form.Confirm!.Choices[0].Label);
         Assert.Null(h.Confirm);
-        Assert.DoesNotContain(new HostCommand.CloseHost(window.HostId), h.HostCommands);
-
-        h.Send(IntentKind.ConfirmChoiceSelected, 1, from: window);   // 編集を続ける
-        Assert.Null(form.Confirm);
-        Assert.DoesNotContain(new HostCommand.CloseHost(window.HostId), h.HostCommands);
-
-        h.Send(close, from: window);
-        h.Send(IntentKind.ConfirmChoiceSelected, 0, from: window);   // 適用せずに閉じる
         Assert.Contains(new HostCommand.CloseHost(window.HostId), h.HostCommands);
-        Assert.NotEqual(1234, h.Services.Settings.WindowWidth);
+        Assert.Equal(1234, h.Services.Settings.WindowWidth);
     }
 
     [Fact]
-    public void Settings_ClosingWithoutChanges_ClosesAtOnce()
-    {
-        var h = new MediatorHarness();
-        var form = OpenSettings(h);
-        var window = h.AddHost(HostRole.Settings);
-
-        h.Send(IntentKind.WindowCloseRequested, from: window);
-
-        Assert.Null(form.Confirm);
-        Assert.Contains(new HostCommand.CloseHost(window.HostId), h.HostCommands);
-    }
-
-    [Fact]
-    public void Settings_ApplyWhileMaximized_KeepsSize()
+    public void Settings_WindowSizeWhileMaximized_KeepsSize()
     {
         var h = new MediatorHarness();
         h.Send(IntentKind.WindowStateChanged, WindowState.Maximized);
         var form = OpenSettings(h);
-        form.WindowWidth = 1600;
-        form.WindowHeight = 900;
 
-        h.Send(IntentKind.SettingsApplyRequested, from: h.AddHost(HostRole.Settings));
+        form.WindowWidth = 1600;
 
         var size = h.HostCommands.OfType<HostCommand.ApplyShellSize>().Last();   // 起動時の復元にも 1 つ出る
         Assert.True(double.IsNaN(size.Width) && double.IsNaN(size.Height));
+        Assert.Equal(1600, h.Services.Settings.WindowWidth);
     }
 
     [Fact]

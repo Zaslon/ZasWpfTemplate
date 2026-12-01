@@ -16,7 +16,9 @@ public static class ScreenRegistry
     private static readonly ScreenRule[] Rules =
     {
         new("HomeViewModel", false, true),
+#if (Memo)
         new("MemoViewModel", false, false),
+#endif
         new("SettingsViewModel", false, false),
         new("ChoiceViewModel", false, false),
     };

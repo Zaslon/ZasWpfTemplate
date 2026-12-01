@@ -8,18 +8,19 @@ namespace ZasWpfTemplate.Tests;
 public class OverlayViewModelTests
 {
     [Fact]
-    public void Settings_CopiesValues_AndTracksChanges()
+    public void Settings_CopiesValues_AndReportsChanges()
     {
-        var vm = new SettingsViewModel(new AppSettings { Language = "en", Theme = AppTheme.Dark, WindowWidth = 1000 });
+        var vm = new SettingsViewModel(new AppSettings { Language = "en", Theme = AppTheme.Dark, HighContrast = true, WindowWidth = 1000 });
 
-        Assert.Equal(("en", AppTheme.Dark, 1000.0), (vm.Language, vm.Theme, vm.WindowWidth));
+        Assert.Equal(("en", AppTheme.Dark, true, 1000.0), (vm.Language, vm.Theme, vm.HighContrast, vm.WindowWidth));
         Assert.Equal("en", vm.SelectedLanguage!.Code);
         Assert.Equal(Languages.All, vm.AvailableLanguages);
-        Assert.False(vm.HasChanges);
 
+        var changed = 0;
+        vm.Changed += () => changed++;
         vm.SelectedLanguage = Languages.All.First(l => l.Code == "ja");
         Assert.Equal("ja", vm.Language);
-        Assert.True(vm.HasChanges);
+        Assert.Equal(1, changed);
     }
 
     [Fact]

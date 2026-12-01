@@ -6,7 +6,7 @@
 
     <!-- 書いた内容は TwoWay で MemoViewModel.Text に預け、書いたことだけを Intent で根へ上げる
          （未保存かどうかの判断は AppMediator が持つ）。 -->
-    <TextBox x:Name="Body" Margin="12" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+    <TextBox x:Name="Body" Margin="{v:Space 12}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
              AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap"
              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
              v:Placeholder.Text="{x:Static res:Strings.Memo_Placeholder}"

@@ -106,11 +106,13 @@ public class ViewSmokeTests
         Build(() => new ChoiceOverlay { DataContext = new ChoiceViewModel(spec) }, 800, 600);
     });
 
+#if (Memo)
     [Fact]
     public void MemoPanel_BuildsAndLaysOut() => AppThread.Run(() =>
     {
         Build(() => new MemoPanel { DataContext = new MemoViewModel() }, 360, 400);
     });
+#endif
 
     [Fact]
     public void SettingsWindow_RadioGroupStopsOnceForTab() => AppThread.Run(() =>
@@ -119,11 +121,17 @@ public class ViewSmokeTests
         AppRoot.Initialize(h.M);
         var window = Build(() => new SettingsWindow(new SettingsViewModel(h.Services.Settings)), 820, 760);
 
-        var radios = Descendants<RadioButton>((FrameworkElement)window.Content).ToList();
-        Assert.Equal(3, radios.Count);
-        // グループの中で Tab が止まるのは選択中の 1 つだけ。
-        var stop = Assert.Single(radios, r => r.IsTabStop);
-        Assert.True(stop.IsChecked);
+        // 配色（3 択）と高コントラスト（2 択）。グループの中で Tab が止まるのは選択中の 1 つだけ。
+        var groups = Descendants<RadioButton>((FrameworkElement)window.Content)
+            .GroupBy(r => VisualTreeHelper.GetParent(r))
+            .Select(g => g.ToList())
+            .ToList();
+        Assert.Equal(new[] { 3, 2 }, groups.Select(g => g.Count));
+        foreach (var radios in groups)
+        {
+            var stop = Assert.Single(radios, r => r.IsTabStop);
+            Assert.True(stop.IsChecked);
+        }
     });
 
     private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject

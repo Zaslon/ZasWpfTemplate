@@ -127,10 +127,12 @@
   <!-- Screens -->
   <data name="Home_Title" xml:space="preserve"><value>Home</value></data>
   <data name="Home_EmptyTitle" xml:space="preserve"><value>Start adding your screens here</value></data>
+  <!--#if (Memo)-->
   <data name="Memo_Title" xml:space="preserve"><value>Memo</value></data>
   <data name="Memo_ButtonTooltip" xml:space="preserve"><value>Open the memo, or bring it to the front</value></data>
   <data name="Memo_Placeholder" xml:space="preserve"><value>Nothing written here is saved to a file</value></data>
-  <data name="Home_EmptyHint" xml:space="preserve"><value>See "Adding a screen" in the README</value></data>
+  <!--#endif-->
+  <data name="Home_EmptyHint" xml:space="preserve"><value>See "Adding a screen" in docs/development.md</value></data>
 
   <!-- Dock -->
   <data name="Dock_EmptyHint" xml:space="preserve"><value>Drag a tab here</value></data>
@@ -142,20 +144,20 @@
   <data name="Settings_Title" xml:space="preserve"><value>Settings</value></data>
   <data name="Settings_TabGeneral" xml:space="preserve"><value>General</value></data>
   <data name="Settings_TabDisplay" xml:space="preserve"><value>Display</value></data>
-  <data name="Settings_ApplyButton" xml:space="preserve"><value>Apply</value></data>
   <data name="Settings_WindowHeading" xml:space="preserve"><value>Window:</value></data>
   <data name="Settings_WidthLabel" xml:space="preserve"><value>Width</value></data>
   <data name="Settings_HeightLabel" xml:space="preserve"><value>Height</value></data>
-  <data name="Settings_AppliedStatus" xml:space="preserve"><value>Settings applied.</value></data>
-  <data name="Settings_UnappliedTitle" xml:space="preserve"><value>Unapplied Changes</value></data>
-  <data name="Settings_UnappliedMessage" xml:space="preserve"><value>Close without applying your changes to the settings?</value></data>
-  <data name="Settings_DiscardButton" xml:space="preserve"><value>Close Without Applying</value></data>
   <data name="Settings_Language" xml:space="preserve"><value>Language</value></data>
-  <data name="Settings_LanguageNote" xml:space="preserve"><value>Restart the app for the change to take effect.</value></data>
+  <data name="Settings_LanguageNote" xml:space="preserve"><value>A language change takes effect after you restart the app.</value></data>
   <data name="Settings_ThemeLabel" xml:space="preserve"><value>Color Theme</value></data>
   <data name="Settings_ThemeSystem" xml:space="preserve"><value>Match Windows</value></data>
   <data name="Settings_ThemeLight" xml:space="preserve"><value>Light</value></data>
   <data name="Settings_ThemeDark" xml:space="preserve"><value>Dark</value></data>
+  <data name="Settings_HighContrastLabel" xml:space="preserve"><value>High Contrast</value></data>
+  <data name="Settings_HighContrastOff" xml:space="preserve"><value>Off</value></data>
+  <data name="Settings_HighContrastOn" xml:space="preserve"><value>On</value></data>
+  <data name="Settings_HighContrastNote" xml:space="preserve"><value>While on, the app is shown in black and white only. The background follows the color theme: white for Light, black for Dark.</value></data>
+  <data name="Settings_SystemHighContrastNote" xml:space="preserve"><value>While Windows high contrast is on, the app uses its colors. The color theme and high contrast settings are not used.</value></data>
 
   <!-- Display -->
   <data name="Display_Title" xml:space="preserve"><value>Display settings</value></data>

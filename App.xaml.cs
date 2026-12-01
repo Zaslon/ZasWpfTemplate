@@ -27,7 +27,7 @@ public partial class App : Application
         // UI 文字列の言語は窓を作るより前に確定させておく必要がある。
         var settings = AppSettings.Load();
         ApplyLanguage(settings.Language);
-        ThemePalette.Load(this, settings.Theme);
+        ThemePalette.Load(this, settings.Theme, settings.HighContrast);
         EditorContextMenuStyler.Register();
 
         // 既定の MessageBox は別 HWND なので OBS に映りません。ここでは記録と継続判断だけを行い、
@@ -151,6 +151,9 @@ public partial class App : Application
                     break;
                 case HostCommand.FlashStatus flash:
                     Shell?.FlashStatus(flash.Semantic);
+                    break;
+                case HostCommand.ApplyTheme theme:
+                    ThemePalette.Load(Application.Current, theme.Theme, theme.HighContrast);
                     break;
             }
         }

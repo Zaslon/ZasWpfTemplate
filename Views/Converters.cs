@@ -55,7 +55,7 @@ public sealed class ScaleFontSizeConverter : IValueConverter
     {
         var scale = value is double d ? d : 1.0;
         var p = parameter as string ?? "";
-        if (TextStyles.IsToken(p)) return TextStyles.Size(p, FontScaleState.Instance.Density) * scale;
+        if (TextStyles.IsToken(p)) return TextStyles.Size(p) * scale;
         var baseSize = double.TryParse(p, NumberStyles.Float, CultureInfo.InvariantCulture, out var b) ? b : 12.0;
         return baseSize * scale;
     }
@@ -75,8 +75,7 @@ public sealed class ScaleLineHeightConverter : IValueConverter
         var scale = value is double d ? d : 1.0;
         var token = parameter as string ?? "body";
         if (!TextStyles.IsToken(token)) token = "body";
-        var density = FontScaleState.Instance.Density;
-        return TextStyles.Size(token, density) * TextStyles.LineHeight(token, density) * scale;
+        return TextStyles.Size(token) * TextStyles.LineHeight(token, FontScaleState.Instance.Density) * scale;
     }
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -105,14 +104,16 @@ public sealed class ScaleMinSizeConverter : IValueConverter
 /// ConverterParameter に書いた基準の Thickness（"left,top,right,bottom" または "all" の1値）に、
 /// バインドされた文字サイズ倍率を掛けて返す。固定 px の余白は、文字サイズ倍率を上げると
 /// 拡大された文字に対して相対的に狭く見える（詰まって見える）ため、枠まわりの余白にも使う。
+/// 密度で詰めてから倍率を掛ける（<see cref="Spacing"/>）。
 /// </summary>
 public sealed class ScaleThicknessConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         var scale = value is double d ? d : 1.0;
+        var density = FontScaleState.Instance.Density;
         var parts = (parameter as string ?? "0").Split(',');
-        double P(int i) => double.TryParse(parts[Math.Min(i, parts.Length - 1)], NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0.0;
+        double P(int i) => Spacing.Of(double.TryParse(parts[Math.Min(i, parts.Length - 1)], NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0.0, density);
         return parts.Length >= 4
             ? new Thickness(P(0) * scale, P(1) * scale, P(2) * scale, P(3) * scale)
             : new Thickness(P(0) * scale);
@@ -123,16 +124,18 @@ public sealed class ScaleThicknessConverter : IValueConverter
 }
 
 /// <summary>
-/// 分割の下見の位置。枠の実寸と <see cref="SplitPreview"/> から、これから新しくできる側だけが
-/// 残るような余白を返す。枠いっぱいに敷いた着色を、この余白で割る位置まで削って見せる。
+/// 枠の中の予告の位置。値は (枠の幅, 枠の高さ, <see cref="SplitPreview"/>?, ドロップ先か)。
+/// 分割の下見なら、これから新しくできる側だけが残る余白を返し、ドロップ先なら枠いっぱい（余白 0）、
+/// どちらでもなければ null（予告を出さない）。全体と半分を同じ一枚で表すので、切り替えを動きでつなげる。
 /// </summary>
-public sealed class SplitMarginConverter : IMultiValueConverter
+public sealed class DropMarginConverter : IMultiValueConverter
 {
-    public object Convert(object[] values, Type targetType, object? parameter, CultureInfo culture)
+    public object? Convert(object[] values, Type targetType, object? parameter, CultureInfo culture)
     {
-        if (values.Length < 3 || values[0] is not double width || values[1] is not double height
-            || values[2] is not SplitPreview preview)
-            return new Thickness(0);
+        if (values.Length < 4 || values[0] is not double width || values[1] is not double height)
+            return null;
+        if (values[2] is not SplitPreview preview)
+            return values[3] is true ? new Thickness(0) : null;
 
         if (preview.Axis == DockAxis.Columns)
         {

@@ -124,9 +124,11 @@ public static class Strings
     public static string Home_EmptyTitle => Get();
     public static string Home_EmptyHint => Get();
 
+#if (Memo)
     public static string Memo_Title => Get();
     public static string Memo_ButtonTooltip => Get();
     public static string Memo_Placeholder => Get();
+#endif
 
     public static string Dock_EmptyHint => Get();
     public static string Dock_CloseAreaButton => Get();
@@ -137,20 +139,20 @@ public static class Strings
     public static string Settings_Title => Get();
     public static string Settings_TabGeneral => Get();
     public static string Settings_TabDisplay => Get();
-    public static string Settings_ApplyButton => Get();
     public static string Settings_WindowHeading => Get();
     public static string Settings_WidthLabel => Get();
     public static string Settings_HeightLabel => Get();
-    public static string Settings_AppliedStatus => Get();
-    public static string Settings_UnappliedTitle => Get();
-    public static string Settings_UnappliedMessage => Get();
-    public static string Settings_DiscardButton => Get();
     public static string Settings_Language => Get();
     public static string Settings_LanguageNote => Get();
     public static string Settings_ThemeLabel => Get();
     public static string Settings_ThemeSystem => Get();
     public static string Settings_ThemeLight => Get();
     public static string Settings_ThemeDark => Get();
+    public static string Settings_HighContrastLabel => Get();
+    public static string Settings_HighContrastOff => Get();
+    public static string Settings_HighContrastOn => Get();
+    public static string Settings_HighContrastNote => Get();
+    public static string Settings_SystemHighContrastNote => Get();
 
     public static string Display_Title => Get();
     public static string Display_Note => Get();

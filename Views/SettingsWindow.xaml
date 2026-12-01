@@ -9,8 +9,8 @@
         Width="820" Height="760"
         MinWidth="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiScale, Converter={StaticResource ScaleMinSize}, ConverterParameter=w560}"
         MinHeight="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiScale, Converter={StaticResource ScaleMinSize}, ConverterParameter=h440}"
-        Background="{StaticResource Ink}"
-        BorderBrush="{StaticResource Line}" BorderThickness="1"
+        Background="{DynamicResource Ink}"
+        BorderBrush="{DynamicResource Line}" BorderThickness="1"
         FontFamily="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiFont}"
         FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=body}"
         TextOptions.TextFormattingMode="Ideal"
@@ -52,8 +52,8 @@
     <!-- UI 倍率。本体の窓（MainWindow.xaml）と同じく中身の根に掛ける。 -->
     <Grid LayoutTransform="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiScaleTransform}">
     <DockPanel>
-        <Border DockPanel.Dock="Top" Style="{StaticResource PanelSurface}" Background="{StaticResource HeaderFill}" BorderBrush="{StaticResource Divider}"
-                BorderThickness="0,0,0,1" Padding="16,10"
+        <Border DockPanel.Dock="Top" Style="{StaticResource PanelSurface}" Background="{DynamicResource HeaderFill}" BorderBrush="{DynamicResource Divider}"
+                BorderThickness="0,0,0,1" Padding="{v:Space '16,10'}"
                 MouseLeftButtonDown="Header_MouseLeftButtonDown">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="{StaticResource Icon_close}"
@@ -64,13 +64,12 @@
             </DockPanel>
         </Border>
 
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource FooterFill}" BorderBrush="{StaticResource Divider}"
-                BorderThickness="0,1,0,0" Padding="24,14">
-            <!-- 戻る側を左、進む側を右に並べる（ZasDesignSystem rules.md「ボタンは戻る側を左、進む側を右に並べる」） -->
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button v:LocalizedText.Content="{x:Static res:Strings.Common_Cancel}" r:IntentTrigger.OnClick="WindowCloseRequested" />
-                <Button v:LocalizedText.Content="{x:Static res:Strings.Settings_ApplyButton}" Style="{StaticResource PrimaryButton}" r:IntentTrigger.OnClick="SettingsApplyRequested" Margin="0" />
-            </StackPanel>
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource FooterFill}" BorderBrush="{DynamicResource Divider}"
+                BorderThickness="0,1,0,0" Padding="{v:Space '24,14'}">
+            <!-- どの設定も選んだ時点で反映する（ZasDesignSystem rules.md「設定は選んだ時点で反映する」）ので、
+                 ［適用］・［キャンセル］は置かず、閉じるだけにする。 -->
+            <Button v:LocalizedText.Content="{x:Static res:Strings.Common_Close}" r:IntentTrigger.OnClick="WindowCloseRequested"
+                    HorizontalAlignment="Right" Margin="0" />
         </Border>
 
         <!-- スクロール領域は窓の高さいっぱいまで使う。高さを固定すると
@@ -93,12 +92,12 @@
                                     SelectedItem="{Binding SelectedLanguage}" HorizontalAlignment="Left"
                                     AutomationProperties.Name="{x:Static res:Strings.Settings_Language}"
                                     Width="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=200}" />
-                        <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_LanguageNote}" Style="{StaticResource Label}" Margin="0,4,0,0" />
+                        <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_LanguageNote}" Style="{StaticResource Label}" Margin="{v:Space '0,4,0,0'}" />
 
                         <!-- 状態を選択肢の言葉で示すラジオグループ（ZasDesignSystem components.md「ラジオグループ」）。 -->
-                        <v:HeadedRow Margin="0,18,0,0" HorizontalAlignment="Left">
+                        <v:HeadedRow Margin="{v:Space '0,18,0,0'}" HorizontalAlignment="Left">
                             <TextBlock x:Name="ThemeHeading" v:LocalizedText.Text="{x:Static res:Strings.Settings_ThemeLabel}" Style="{StaticResource RadioGroupHeading}" />
-                            <v:SquircleBorder Style="{StaticResource RadioGroupFrame}">
+                            <v:SquircleBorder Style="{StaticResource RadioGroupFrame}" IsEnabled="{Binding Source={x:Static v:ContrastState.Instance}, Path=AppChoiceEnabled}">
                                 <UniformGrid Rows="1" v:RadioGroup.IsGroup="True" AutomationProperties.LabeledBy="{Binding ElementName=ThemeHeading}">
                                     <RadioButton Style="{StaticResource RadioGroupItem}" v:LocalizedText.Content="{x:Static res:Strings.Settings_ThemeSystem}" r:IntentTrigger.OnClick="SettingsThemeSelected" r:IntentTrigger.Payload="System"
                                                  IsChecked="{Binding Theme, Mode=OneWay, Converter={StaticResource EnumMatch}, ConverterParameter=System}" />
@@ -109,16 +108,32 @@
                                 </UniformGrid>
                             </v:SquircleBorder>
                         </v:HeadedRow>
-                        <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_LanguageNote}" Style="{StaticResource Label}" Margin="0,4,0,0" />
 
-                        <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_WindowHeading}" Style="{StaticResource SectionHeading}" Margin="0,22,0,8" />
+                        <!-- 高コントラストモード（ZasDesignSystem rules.md「高コントラストモード」）。地の白・黒は上の配色で決まる。
+                             Windows のハイコントラストがオンの間はその色に従い、どちらの選択肢も使わない。 -->
+                        <v:HeadedRow Margin="{v:Space '0,18,0,0'}" HorizontalAlignment="Left">
+                            <TextBlock x:Name="HighContrastHeading" v:LocalizedText.Text="{x:Static res:Strings.Settings_HighContrastLabel}" Style="{StaticResource RadioGroupHeading}" />
+                            <v:SquircleBorder Style="{StaticResource RadioGroupFrame}" IsEnabled="{Binding Source={x:Static v:ContrastState.Instance}, Path=AppChoiceEnabled}">
+                                <UniformGrid Rows="1" v:RadioGroup.IsGroup="True" AutomationProperties.LabeledBy="{Binding ElementName=HighContrastHeading}">
+                                    <RadioButton Style="{StaticResource RadioGroupItem}" v:LocalizedText.Content="{x:Static res:Strings.Settings_HighContrastOff}" r:IntentTrigger.OnClick="SettingsHighContrastSelected" r:IntentTrigger.Payload="False"
+                                                 IsChecked="{Binding HighContrast, Mode=OneWay, Converter={StaticResource EnumMatch}, ConverterParameter=False}" />
+                                    <RadioButton Style="{StaticResource RadioGroupItem}" v:LocalizedText.Content="{x:Static res:Strings.Settings_HighContrastOn}" r:IntentTrigger.OnClick="SettingsHighContrastSelected" r:IntentTrigger.Payload="True"
+                                                 IsChecked="{Binding HighContrast, Mode=OneWay, Converter={StaticResource EnumMatch}, ConverterParameter=True}" />
+                                </UniformGrid>
+                            </v:SquircleBorder>
+                        </v:HeadedRow>
+                        <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_HighContrastNote}" Style="{StaticResource Label}" Margin="{v:Space '0,4,0,0'}" />
+                        <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_SystemHighContrastNote}" Style="{StaticResource Label}" Margin="{v:Space '0,4,0,0'}"
+                                   Visibility="{Binding Source={x:Static v:ContrastState.Instance}, Path=FollowsSystem, Converter={StaticResource BoolVis}}" />
+
+                        <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_WindowHeading}" Style="{StaticResource SectionHeading}" Margin="{v:Space '0,22,0,8'}" />
                         <StackPanel Orientation="Horizontal">
                             <StackPanel>
                                 <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_WidthLabel}" Style="{StaticResource FieldLabel}" />
                                 <TextBox Text="{Binding WindowWidth}"
                                          Width="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=100}" />
                             </StackPanel>
-                            <StackPanel Margin="16,0,0,0">
+                            <StackPanel Margin="{v:Space '16,0,0,0'}">
                                 <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Settings_HeightLabel}" Style="{StaticResource FieldLabel}" />
                                 <TextBox Text="{Binding WindowHeight}"
                                          Width="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=100}" />
@@ -128,31 +143,30 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 表示の設定（ZasDesignSystem rules.md「表示の設定を備える」）。このタブだけは選んだ時点で反映し、
-                 ［適用］・［キャンセル］の対象にしない。反映の仕方をタブ単位でそろえ、同じタブに混ぜない。 -->
+            <!-- 表示の設定（ZasDesignSystem rules.md「表示の設定を備える」）。 -->
             <TabItem v:LocalizedText.Header="{x:Static res:Strings.Settings_TabDisplay}" IsSelected="{Binding IsDisplayTabSelected, Mode=TwoWay}">
                 <ScrollViewer Style="{StaticResource SettingsPage}" DataContext="{Binding Display}">
                     <StackPanel>
                         <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Display_Note}" Style="{StaticResource Label}" />
 
-                        <TextBlock x:Name="UiScaleHeading" v:LocalizedText.Text="{x:Static res:Strings.Display_UiScaleLabel}" Style="{StaticResource FieldLabel}" Margin="0,18,0,5" />
+                        <TextBlock x:Name="UiScaleHeading" v:LocalizedText.Text="{x:Static res:Strings.Display_UiScaleLabel}" Style="{StaticResource FieldLabel}" Margin="{v:Space '0,18,0,5'}" />
                         <v:DropDown ItemsSource="{Binding UiScaleOptions}" DisplayMemberPath="Label" SelectedItem="{Binding SelectedUiScale}"
                                     HorizontalAlignment="Left" MinWidth="160"
                                     AutomationProperties.LabeledBy="{Binding ElementName=UiScaleHeading}" />
-                        <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Display_UiScaleNote}" Style="{StaticResource Label}" Margin="0,4,0,0" />
+                        <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Display_UiScaleNote}" Style="{StaticResource Label}" Margin="{v:Space '0,4,0,0'}" />
 
-                        <TextBlock x:Name="FontSizeHeading" v:LocalizedText.Text="{x:Static res:Strings.Display_FontSizeLabel}" Style="{StaticResource FieldLabel}" Margin="0,18,0,5" />
+                        <TextBlock x:Name="FontSizeHeading" v:LocalizedText.Text="{x:Static res:Strings.Display_FontSizeLabel}" Style="{StaticResource FieldLabel}" Margin="{v:Space '0,18,0,5'}" />
                         <v:DropDown ItemsSource="{Binding FontSizeOptions}" DisplayMemberPath="Label" SelectedItem="{Binding SelectedFontSize}"
                                     HorizontalAlignment="Left" MinWidth="160"
                                     AutomationProperties.LabeledBy="{Binding ElementName=FontSizeHeading}" />
-                        <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Display_FontSizeNote}" Style="{StaticResource Label}" Margin="0,4,0,0" />
+                        <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Display_FontSizeNote}" Style="{StaticResource Label}" Margin="{v:Space '0,4,0,0'}" />
 
-                        <TextBlock x:Name="FontHeading" v:LocalizedText.Text="{x:Static res:Strings.Display_FontLabel}" Style="{StaticResource FieldLabel}" Margin="0,18,0,5" />
+                        <TextBlock x:Name="FontHeading" v:LocalizedText.Text="{x:Static res:Strings.Display_FontLabel}" Style="{StaticResource FieldLabel}" Margin="{v:Space '0,18,0,5'}" />
                         <v:DropDown ItemsSource="{Binding FontOptions}" DisplayMemberPath="Label" SelectedItem="{Binding SelectedFont}"
                                     AutomationProperties.LabeledBy="{Binding ElementName=FontHeading}" />
 
                         <!-- 密度は 2 つから選ぶので、状態を選択肢の言葉で示すラジオグループにする。 -->
-                        <v:HeadedRow Margin="0,18,0,0" HorizontalAlignment="Left">
+                        <v:HeadedRow Margin="{v:Space '0,18,0,0'}" HorizontalAlignment="Left">
                             <TextBlock x:Name="DensityHeading" v:LocalizedText.Text="{x:Static res:Strings.Display_DensityLabel}" Style="{StaticResource RadioGroupHeading}" />
                             <v:SquircleBorder Style="{StaticResource RadioGroupFrame}">
                                 <UniformGrid Rows="1" v:RadioGroup.IsGroup="True" AutomationProperties.LabeledBy="{Binding ElementName=DensityHeading}">
@@ -168,11 +182,5 @@
             </TabItem>
         </TabControl>
     </DockPanel>
-
-    <!-- 確認の層。設定ウィンドウはモーダルで本体を触れないので、本体の確認の層ではなくこの窓の中に出す。 -->
-    <Border Background="{StaticResource Scrim}"
-            Visibility="{Binding Confirm, Converter={StaticResource NullVis}}">
-        <ContentControl Content="{Binding Confirm}" />
-    </Border>
     </Grid>
 </Window>

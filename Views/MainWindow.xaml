@@ -11,8 +11,8 @@
         Width="1280" Height="800"
         MinWidth="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiScale, Converter={StaticResource ScaleMinSize}, ConverterParameter=w900}"
         MinHeight="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiScale, Converter={StaticResource ScaleMinSize}, ConverterParameter=h600}"
-        Background="{StaticResource Ink}"
-        BorderBrush="{StaticResource Line}" BorderThickness="1"
+        Background="{DynamicResource Ink}"
+        BorderBrush="{DynamicResource Line}" BorderThickness="1"
         FontFamily="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiFont}"
         FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=body}"
         TextOptions.TextFormattingMode="Ideal"
@@ -64,40 +64,40 @@
             <!-- 標準の枠が無いので、上端のタイトル行自体がウィンドウのドラッグ・つまみを兼ねる（Header_MouseLeftButtonDown）。
                  ボタンは ButtonBase 側が MouseLeftButtonDown を Handled 済みにするため、ここまでは伝播せず、
                  ボタンの無い余白だけがドラッグ領域として働く。 -->
-            <Border DockPanel.Dock="Top" Style="{StaticResource PanelSurface}" Background="{StaticResource HeaderFill}"
-                    Padding="12,4,12,0"
+            <Border DockPanel.Dock="Top" Style="{StaticResource PanelSurface}" Background="{DynamicResource HeaderFill}"
+                    Padding="{v:Space '12,4,12,0'}"
                     MouseLeftButtonDown="Header_MouseLeftButtonDown">
                 <DockPanel>
                     <!-- 最小化・最大化（元に戻す）・閉じる。標準の枠が無いので自前で持つ。
                          最大化と元に戻すのアイコンは、窓の状態に合わせてコードビハインドが差し替える。 -->
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="{v:Space '8,0,0,0'}">
                         <Button Content="{StaticResource Icon_minimize}"
                                 Style="{StaticResource IconButton}" Click="Minimize_Click" ToolTip="{x:Static res:Strings.Common_Minimize}"
                                 AutomationProperties.Name="{x:Static res:Strings.Common_Minimize}" Margin="0" />
                         <Button x:Name="MaximizeRestoreButton" Content="{StaticResource Icon_crop_square}"
                                 Style="{StaticResource MaximizeIconButton}" Click="MaximizeRestore_Click" ToolTip="{x:Static res:Strings.Common_Maximize}"
-                                AutomationProperties.Name="{x:Static res:Strings.Common_Maximize}" Margin="4,0,0,0" />
+                                AutomationProperties.Name="{x:Static res:Strings.Common_Maximize}" Margin="{v:Space '4,0,0,0'}" />
                         <Button Content="{StaticResource Icon_close}"
                                 Style="{StaticResource CloseIconButton}" Click="Close_Click" ToolTip="{x:Static res:Strings.Common_Close}"
-                                AutomationProperties.Name="{x:Static res:Strings.Common_Close}" Margin="4,0,0,0" />
+                                AutomationProperties.Name="{x:Static res:Strings.Common_Close}" Margin="{v:Space '4,0,0,0'}" />
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <!-- アプリの顔。名前の前に小さく据える -->
-                        <v:SquircleBorder Width="24" Height="24" CornerRadius="6" Background="{StaticResource AccentFill}"
-                                Margin="0,0,9,0" VerticalAlignment="Center">
-                            <TextBlock Text="Z" FontSize="13" FontWeight="Bold" Foreground="{StaticResource OnFill}"
+                        <v:SquircleBorder Width="24" Height="24" CornerRadius="6" Background="{DynamicResource AccentFill}"
+                                Margin="{v:Space '0,0,9,0'}" VerticalAlignment="Center">
+                            <TextBlock Text="Z" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource OnFill}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="NoWrap" />
                         </v:SquircleBorder>
                         <TextBlock v:LocalizedText.Text="{Binding AppName}" FontWeight="SemiBold"
                                    FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=h3}"
-                                   VerticalAlignment="Center" Margin="0,0,8,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                   VerticalAlignment="Center" Margin="{v:Space '0,0,8,0'}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                         <!-- 未保存の印。点の色や形だけでは意味が伝わらず、ツールチップは配信に映らないため、
                              文言を添えて常に示す（ZasDesignSystem rules.md「未保存の変更があることを常に示す」）。 -->
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                                     Visibility="{Binding IsDirty, Converter={StaticResource BoolVis}}">
-                            <Ellipse Width="8" Height="8" Fill="{StaticResource Accent}" VerticalAlignment="Center" Margin="0,0,4,0" />
-                            <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Main_UnsavedLabel}" Foreground="{StaticResource Accent}"
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Accent}" VerticalAlignment="Center" Margin="{v:Space '0,0,4,0'}" />
+                            <TextBlock v:LocalizedText.Text="{x:Static res:Strings.Main_UnsavedLabel}" Foreground="{DynamicResource Accent}"
                                        VerticalAlignment="Center" TextWrapping="NoWrap"
                                        FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=body}" />
                         </StackPanel>
@@ -109,8 +109,8 @@
                  標準の Menu は一覧を Popup（別 HWND）に描き、OBS のウィンドウキャプチャに映らないため、
                  一覧を窓の中に描く v:MenuButton を並べる。Alt か F10 で移り（MainWindow.xaml.cs）、Tab の移動先には入らない。
                  項目の構成と有効・無効は Mediator が組む。右側のボタンはメニューにもある操作の近道。 -->
-            <Border DockPanel.Dock="Top" Style="{StaticResource PanelSurface}" Background="{StaticResource HeaderFill}" BorderBrush="{StaticResource Divider}"
-                    BorderThickness="0,0,0,1" Padding="8,2,12,4"
+            <Border DockPanel.Dock="Top" Style="{StaticResource PanelSurface}" Background="{DynamicResource HeaderFill}" BorderBrush="{DynamicResource Divider}"
+                    BorderThickness="0,0,0,1" Padding="{v:Space '8,2,12,4'}"
                     MouseLeftButtonDown="Header_MouseLeftButtonDown">
                 <DockPanel>
                     <StackPanel x:Name="MenuBar" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
@@ -124,33 +124,53 @@
                         <v:MenuButton Style="{StaticResource MenuBarButton}" Header="{x:Static res:Strings.Menu_Help}" AccessKey="H" Items="{Binding HelpMenuItems}" />
                     </StackPanel>
 
-                    <WrapPanel HorizontalAlignment="Right" Orientation="Horizontal" Margin="12,0,0,0"
+                    <WrapPanel HorizontalAlignment="Right" Orientation="Horizontal" Margin="{v:Space '12,0,0,0'}"
                                TextElement.FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=oneline}">
+                        <!--#if (Memo)-->
                         <Button v:LocalizedText.Content="{x:Static res:Strings.Memo_Title}" Style="{StaticResource ToolbarAccentButton}"
                                 r:IntentTrigger.OnClick="OpenScreenRequested" r:IntentTrigger.Payload="{x:Static med:AppCommand.ShowMemo}"
                                 IsEnabled="{Binding CanShowMemo}" ToolTip="{x:Static res:Strings.Memo_ButtonTooltip}" />
+                        <!--#endif-->
                     </WrapPanel>
                 </DockPanel>
             </Border>
 
-            <Border DockPanel.Dock="Bottom" Background="{StaticResource FooterFill}" BorderBrush="{StaticResource Divider}"
-                    BorderThickness="0,1,0,0" Padding="12,5">
+            <Border DockPanel.Dock="Bottom" Background="{DynamicResource FooterFill}" BorderBrush="{DynamicResource Divider}"
+                    BorderThickness="0,1,0,0" Padding="{v:Space '12,5'}">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding VersionLabel}" Foreground="{StaticResource Muted}"
-                               Margin="12,0,0,0" VerticalAlignment="Center"
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding VersionLabel}" Foreground="{DynamicResource Muted}"
+                               Margin="{v:Space '12,0,0,0'}" VerticalAlignment="Center"
                                FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=body}" />
                     <!-- フッタは 1 行固定。折り返すと状況によってフッタの高さが変わり、下端の位置が動く -->
                     <!-- Padding と負の Margin を打ち消し合わせ、光る範囲だけ広げてレイアウトへの影響を消している。
                          StatusFlashBrush は Status が変わるたびに FlashStatus が StatusFlashStoryboard で光らせる。 -->
+                    <!-- 高コントラストでは強調の色で光らせず、失敗の通知を表示している間だけ図と地を反転する
+                         （ZasDesignSystem tokens.md「高コントラストモード」のステータスバーの強調）。反転の面は光る面の後ろに敷く。 -->
+                    <Grid>
+                    <v:SquircleBorder CornerRadius="6" Margin="-6,-2,-6,-2" Visibility="{Binding Status, Converter={StaticResource NullVis}}">
+                        <v:SquircleBorder.Style>
+                            <Style TargetType="v:SquircleBorder">
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding Source={x:Static v:ContrastState.Instance}, Path=IsHigh}" Value="True" />
+                                            <Condition Binding="{Binding StatusSemantic}" Value="{x:Static vm:StatusSemantic.Error}" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Background" Value="{DynamicResource StatusText}" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </v:SquircleBorder.Style>
+                    </v:SquircleBorder>
                     <v:SquircleBorder x:Name="StatusFlashBorder" CornerRadius="6" Padding="6,2" Margin="-6,-2,-6,-2">
                         <v:SquircleBorder.Background>
-                            <SolidColorBrush x:Name="StatusFlashBrush" Color="{StaticResource StatusErrorColor}" Opacity="0" />
+                            <SolidColorBrush x:Name="StatusFlashBrush" Color="{DynamicResource StatusErrorColor}" Opacity="0" />
                         </v:SquircleBorder.Background>
                         <!-- 状態の種類（Semantic）は色だけでなく、ノティフィケーションアイコンでも示す
                              （ZasDesignSystem rules.md「色だけで情報を表さない」）。アイコンは文字に添えるので
                              size-icon-small（16）を文字サイズ倍率に合わせて伸ばす。 -->
                         <DockPanel Visibility="{Binding Status, Converter={StaticResource NullVis}}">
-                            <Viewbox DockPanel.Dock="Left" Margin="0,0,6,0" VerticalAlignment="Center"
+                            <Viewbox DockPanel.Dock="Left" Margin="{v:Space '0,0,6,0'}" VerticalAlignment="Center"
                                      Width="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=16}"
                                      Height="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=16}">
                                 <Canvas Width="24" Height="24">
@@ -158,35 +178,58 @@
                                         <Path.Style>
                                             <Style TargetType="Path">
                                                 <Setter Property="Data" Value="{StaticResource Icon_info_fill}" />
-                                                <Setter Property="Fill" Value="{StaticResource NotifyInfo}" />
+                                                <Setter Property="Fill" Value="{DynamicResource NotifyInfo}" />
                                                 <Setter Property="AutomationProperties.Name" Value="{x:Static res:Strings.Status_Info}" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding StatusSemantic}" Value="{x:Static vm:StatusSemantic.Success}">
                                                         <Setter Property="Data" Value="{StaticResource Icon_check_circle_fill}" />
-                                                        <Setter Property="Fill" Value="{StaticResource NotifySuccess}" />
+                                                        <Setter Property="Fill" Value="{DynamicResource NotifySuccess}" />
                                                         <Setter Property="AutomationProperties.Name" Value="{x:Static res:Strings.Status_Success}" />
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding StatusSemantic}" Value="{x:Static vm:StatusSemantic.Warning}">
                                                         <Setter Property="Data" Value="{StaticResource Icon_warning_fill}" />
-                                                        <Setter Property="Fill" Value="{StaticResource NotifyWarning}" />
+                                                        <Setter Property="Fill" Value="{DynamicResource NotifyWarning}" />
                                                         <Setter Property="AutomationProperties.Name" Value="{x:Static res:Strings.Status_Warning}" />
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding StatusSemantic}" Value="{x:Static vm:StatusSemantic.Error}">
                                                         <Setter Property="Data" Value="{StaticResource Icon_error_fill}" />
-                                                        <Setter Property="Fill" Value="{StaticResource NotifyError}" />
+                                                        <Setter Property="Fill" Value="{DynamicResource NotifyError}" />
                                                         <Setter Property="AutomationProperties.Name" Value="{x:Static res:Strings.Status_Error}" />
                                                     </DataTrigger>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding Source={x:Static v:ContrastState.Instance}, Path=IsHigh}" Value="True" />
+                                                            <Condition Binding="{Binding StatusSemantic}" Value="{x:Static vm:StatusSemantic.Error}" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Fill" Value="{DynamicResource FooterFill}" />
+                                                    </MultiDataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </Path.Style>
                                     </Path>
                                 </Canvas>
                             </Viewbox>
-                            <TextBlock v:LocalizedText.Text="{Binding Status}" Foreground="{StaticResource StatusText}"
+                            <TextBlock v:LocalizedText.Text="{Binding Status}"
                                        FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=body}"
-                                       VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                       VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource StatusText}" />
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding Source={x:Static v:ContrastState.Instance}, Path=IsHigh}" Value="True" />
+                                                    <Condition Binding="{Binding StatusSemantic}" Value="{x:Static vm:StatusSemantic.Error}" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Foreground" Value="{DynamicResource FooterFill}" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </DockPanel>
                     </v:SquircleBorder>
+                    </Grid>
                 </DockPanel>
             </Border>
 
@@ -200,7 +243,7 @@
 
         <!-- 確認ダイアログの層。MessageBox は別 HWND になり OBS のウィンドウキャプチャに映らない
              ため、ここに描く。枠に並べた画面を閉じずに上へ重ねられるよう層を分けてある。 -->
-        <Border Background="{StaticResource Scrim}"
+        <Border Background="{DynamicResource Scrim}"
                 Visibility="{Binding ModalOverlay, Converter={StaticResource NullVis}}">
             <ContentControl Content="{Binding ModalOverlay}" />
         </Border>
