@@ -811,7 +811,7 @@ public sealed class AppMediator
     /// アクセスキーは並び順の数字（Windows の「ウィンドウ」メニューの慣習）で、10 枚目からは付けない。</summary>
     public IReadOnlyList<MenuActionSpec> BuildWindowMenu()
         => _layout.Overlays.Select((vm, i) => new MenuActionSpec(vm.Title, "", IntentKind.FocusScreenRequested, vm,
-            Shell == ShellPhase.Normal, false, true, AccessKey: i < 9 ? (char)('1' + i) : ' ')).ToList();
+            Shell == ShellPhase.Normal, false, true, AccessKey: i < 9 ? (char)('1' + i) : '\0')).ToList();
 
     public IReadOnlyList<MenuActionSpec> BuildSettingsMenu() => new[]
     {
