@@ -604,7 +604,7 @@ public sealed class AppMediator
 
     // ---- 表示の設定 -------------------------------------------------------------------
 
-    /// <summary>表示の設定は設定ウィンドウの「表示」タブにある。メニューの「表示 → 表示の設定…」は、
+    /// <summary>表示の設定は設定ウィンドウの「表示」タブにある。メニューの「表示 → 表示の設定」は、
     /// ZasDesignSystem rules.md「表示の設定を備える」が求める「表示」メニューからの入口として残し、そのタブを開く。</summary>
     private void ShowDisplaySettings()
     {
@@ -781,7 +781,6 @@ public sealed class AppMediator
 
     // メニューバーの並びと中身は ZasDesignSystem rules.md「パソコンのソフトにはメニューバーを設ける」に従う
     // （ファイル・編集・表示・ソフト固有［ツール・ウィンドウ］・設定・ヘルプ）。
-    // 選ぶとさらに入力を求める項目（設定の窓）にだけ Ellipsis を付ける。
 
     public IReadOnlyList<MenuActionSpec> BuildFileMenu() => new[]
     {
@@ -797,7 +796,7 @@ public sealed class AppMediator
         Screen(Strings.Memo_Title, AppCommand.ShowMemo, 'M'),
 #endif
         new MenuActionSpec(Strings.Display_Title, "", IntentKind.OpenScreenRequested, AppCommand.ShowDisplaySettings,
-            CanExecute(AppCommand.ShowDisplaySettings), false, true, AccessKey: 'D', Ellipsis: true, GroupStart: true),
+            CanExecute(AppCommand.ShowDisplaySettings), false, true, AccessKey: 'D', GroupStart: true),
         // Ctrl＋ホイールは画面上に手掛かりが無いので、同じ操作をここにも置く。
         new MenuActionSpec(Strings.Menu_ZoomIn, "", IntentKind.ZoomFontRequested, 1, true, false, true,
             Shortcut: "Ctrl++", AccessKey: 'I'),
@@ -817,7 +816,7 @@ public sealed class AppMediator
     public IReadOnlyList<MenuActionSpec> BuildSettingsMenu() => new[]
     {
         new MenuActionSpec(Strings.Settings_Title, "", IntentKind.SettingsRequested, null, CanExecute(AppCommand.ShowSettings), false, true,
-            AccessKey: 'S', Ellipsis: true),
+            AccessKey: 'S'),
     };
 
     public IReadOnlyList<MenuActionSpec> BuildHelpMenu() => new[]
@@ -835,8 +834,8 @@ public sealed class AppMediator
 public sealed record MenuActionSpec(
     string Header, string ToolTip, IntentKind Intent, object? Payload,
     bool IsEnabled, bool IsPrimary, bool IsVisible,
-    string Shortcut = "", char AccessKey = '\0', bool Ellipsis = false, bool GroupStart = false)
+    string Shortcut = "", char AccessKey = '\0', bool GroupStart = false)
 {
-    /// <summary>「開く(O)…」のように、アクセスキーと「…」を付けた見出し。</summary>
-    public string Label => Header + (AccessKey != '\0' ? $"({AccessKey})" : "") + (Ellipsis ? "…" : "");
+    /// <summary>「開く(O)」のように、アクセスキーを付けた見出し。</summary>
+    public string Label => Header + (AccessKey != '\0' ? $"({AccessKey})" : "");
 }
