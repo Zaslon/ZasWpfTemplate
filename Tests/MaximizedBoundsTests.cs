@@ -47,18 +47,19 @@ public class MaximizedBoundsTests
                 GetWindowRect(hwnd, out var maximized);
                 Assert.Equal(work, maximized);
 
-                // 窓の矩形だけ合って中身の割り付けがずれていないか（中身の根は外周の線の内側いっぱい）。
+                // 窓の矩形だけ合って中身の割り付けがずれていないか（最大化中は外周の線が無く、中身が窓の端まで届く）。
                 var content = (FrameworkElement)window.Content;
                 var topLeft = content.PointToScreen(new Point(0, 0));
                 var bottomRight = content.PointToScreen(new Point(content.ActualWidth, content.ActualHeight));
-                Assert.InRange(topLeft.X - work.Left, 0, 3);
-                Assert.InRange(topLeft.Y - work.Top, 0, 3);
-                Assert.InRange(work.Right - bottomRight.X, 0, 3);
-                Assert.InRange(work.Bottom - bottomRight.Y, 0, 3);
+                Assert.Equal(0, topLeft.X - work.Left, 0.01);
+                Assert.Equal(0, topLeft.Y - work.Top, 0.01);
+                Assert.Equal(0, work.Right - bottomRight.X, 0.01);
+                Assert.Equal(0, work.Bottom - bottomRight.Y, 0.01);
 
                 window.WindowState = WindowState.Normal;
                 GetWindowRect(hwnd, out var restored);
                 Assert.Equal(normal, restored);
+                Assert.Equal(new Thickness(1), window.BorderThickness);
             }
             finally
             {

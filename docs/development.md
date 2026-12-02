@@ -91,6 +91,7 @@ OBS の［ウィンドウキャプチャ］は対象ウィンドウの HWND だ�
   - 最大化ボタンを持つ窓を足すときは、ボタンの `Style` を `MaximizeIconButton` にし、`OnSourceInitialized` で `SnapLayout.Attach` を呼ぶ。
 - 最大化した窓は、`Views/MaximizedBounds.cs` がモニタの作業領域に合わせる。標準の枠が無い窓を、Windows はモニタ全体より枠の太さだけ大きく最大化し、中身の端が欠けるため。
   - `ResizeMode` が `CanResize` の窓を足すときは、最大化ボタンが無くても `OnSourceInitialized` で `MaximizedBounds.Attach` を呼ぶ。Win+↑ や画面の上端へのドラッグで最大化できるため。
+- 窓の外周の線（1px）は `Themes/Theme.xaml` の `FramelessWindow` が引き、最大化中は消す。標準の枠を消した窓を足すときは、この `Style` を付ける。
 - 最小化・最大化・閉じるのボタン（`Themes/Theme.xaml` の `CaptionButton` と、その派生の `MaximizeIconButton`・`CloseIconButton`）は、ヘッダの上端・下端・右端まで押せる。
   - ヘッダの上下と右には `Padding` を付けず、余白は題の側に付ける。
   - 窓の縁の大きさを変える帯（`WindowChrome` の `ResizeBorderThickness`）と重なる所は、ボタンを優先する。ボタンのある右上の隅では、窓の大きさを変えられるのは外周の線（1px）の上だけになる。

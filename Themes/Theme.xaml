@@ -322,6 +322,18 @@
         <Setter Property="Content" Value="{StaticResource Icon_close}" />
     </Style>
 
+    <!-- 標準の枠を消した窓の外周の線。最大化中は隣に区切る相手が無いので引かない。
+         窓の側で BorderThickness を直に指定すると、トリガーより優先されて線が消えなくなる。 -->
+    <Style x:Key="FramelessWindow" TargetType="Window">
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Style.Triggers>
+            <Trigger Property="WindowState" Value="Maximized">
+                <Setter Property="BorderThickness" Value="0" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- ウィンドウの最小化・最大化・閉じるボタン。ヘッダの上端・下端・右端まで面と操作範囲を広げるので、
          置く側のヘッダは上下と右に Padding を持たせない（余白は題の側に付ける）。
          角を丸めると窓の隅に押せない隙間が残るため、四角いテンプレートに替えている。

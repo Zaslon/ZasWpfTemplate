@@ -12,7 +12,7 @@
         MinWidth="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiScale, Converter={StaticResource ScaleMinSize}, ConverterParameter=w900}"
         MinHeight="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiScale, Converter={StaticResource ScaleMinSize}, ConverterParameter=h600}"
         Background="{DynamicResource Ink}"
-        BorderBrush="{DynamicResource Line}" BorderThickness="1"
+        Style="{StaticResource FramelessWindow}"
         FontFamily="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiFont}"
         FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=body}"
         TextOptions.TextFormattingMode="Ideal"
