@@ -65,24 +65,24 @@
                  ボタンは ButtonBase 側が MouseLeftButtonDown を Handled 済みにするため、ここまでは伝播せず、
                  ボタンの無い余白だけがドラッグ領域として働く。 -->
             <Border DockPanel.Dock="Top" Style="{StaticResource PanelSurface}" Background="{DynamicResource HeaderFill}"
-                    Padding="{v:Space '12,4,12,0'}"
+                    Padding="{v:Space '12,0,0,0'}"
                     MouseLeftButtonDown="Header_MouseLeftButtonDown">
                 <DockPanel>
                     <!-- 最小化・最大化（元に戻す）・閉じる。標準の枠が無いので自前で持つ。
                          最大化と元に戻すのアイコンは、窓の状態に合わせてコードビハインドが差し替える。 -->
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="{v:Space '8,0,0,0'}">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="{v:Space '8,0,0,0'}">
                         <Button Content="{StaticResource Icon_minimize}"
-                                Style="{StaticResource IconButton}" Click="Minimize_Click" ToolTip="{x:Static res:Strings.Common_Minimize}"
-                                AutomationProperties.Name="{x:Static res:Strings.Common_Minimize}" Margin="0" />
+                                Style="{StaticResource CaptionButton}" Click="Minimize_Click" ToolTip="{x:Static res:Strings.Common_Minimize}"
+                                AutomationProperties.Name="{x:Static res:Strings.Common_Minimize}" />
                         <Button x:Name="MaximizeRestoreButton" Content="{StaticResource Icon_crop_square}"
                                 Style="{StaticResource MaximizeIconButton}" Click="MaximizeRestore_Click" ToolTip="{x:Static res:Strings.Common_Maximize}"
-                                AutomationProperties.Name="{x:Static res:Strings.Common_Maximize}" Margin="{v:Space '4,0,0,0'}" />
+                                AutomationProperties.Name="{x:Static res:Strings.Common_Maximize}" />
                         <Button Content="{StaticResource Icon_close}"
                                 Style="{StaticResource CloseIconButton}" Click="Close_Click" ToolTip="{x:Static res:Strings.Common_Close}"
-                                AutomationProperties.Name="{x:Static res:Strings.Common_Close}" Margin="{v:Space '4,0,0,0'}" />
+                                AutomationProperties.Name="{x:Static res:Strings.Common_Close}" />
                     </StackPanel>
 
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" MinHeight="28" Margin="{v:Space '0,2'}">
                         <!-- アプリの顔。名前の前に小さく据える -->
                         <v:SquircleBorder Width="24" Height="24" CornerRadius="6" Background="{DynamicResource AccentFill}"
                                 Margin="{v:Space '0,0,9,0'}" VerticalAlignment="Center">

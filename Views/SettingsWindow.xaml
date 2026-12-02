@@ -53,14 +53,16 @@
     <Grid LayoutTransform="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=UiScaleTransform}">
     <DockPanel>
         <Border DockPanel.Dock="Top" Style="{StaticResource PanelSurface}" Background="{DynamicResource HeaderFill}" BorderBrush="{DynamicResource Divider}"
-                BorderThickness="0,0,0,1" Padding="{v:Space '16,10'}"
+                BorderThickness="0,0,0,1" Padding="{v:Space '16,0,0,0'}"
                 MouseLeftButtonDown="Header_MouseLeftButtonDown">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="{StaticResource Icon_close}"
                         Style="{StaticResource CloseIconButton}" Click="Close_Click" ToolTip="{x:Static res:Strings.Common_Close}"
-                        AutomationProperties.Name="{x:Static res:Strings.Common_Close}" Margin="0" />
-                <TextBlock v:LocalizedText.Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center"
-                           FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=h3}" />
+                        AutomationProperties.Name="{x:Static res:Strings.Common_Close}" />
+                <Grid MinHeight="28" Margin="{v:Space '0,10'}">
+                    <TextBlock v:LocalizedText.Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center"
+                               FontSize="{Binding Source={x:Static vm:FontScaleState.Instance}, Path=Scale, Converter={StaticResource ScaleFont}, ConverterParameter=h3}" />
+                </Grid>
             </DockPanel>
         </Border>
 

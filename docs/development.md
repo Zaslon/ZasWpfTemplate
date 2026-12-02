@@ -86,9 +86,12 @@ OBS の［ウィンドウキャプチャ］は対象ウィンドウの HWND だ�
   - そのためホバーと押下は、非クライアントのメッセージ（`WM_NCMOUSEMOVE`・`WM_NCMOUSELEAVE`・`WM_NCLBUTTONDOWN`・`WM_NCLBUTTONUP`）から `SnapLayout.ButtonState` に起こす。`Themes/Theme.xaml` の `MaximizeIconButton` のトリガーがそれを読み、`IconButton` のホバー・押下と同じ見た目にする。離したときはボタンの `Click` を上げるので、最大化はクリックと同じ処理を通る。
   - キーボードと UI オートメーションは、`Button` の `Click` をそのまま通る。
   - 割り込みは `OnSourceInitialized` で `base` の後に足す。`WindowChrome` も `WM_NCHITTEST` に答え、後から足した手続きほど先に呼ばれるため。
-  - 窓の縁の大きさを変える帯（`WindowChrome` の `ResizeBorderThickness`）と、確認ダイアログの層に覆われたボタンには `HTMAXBUTTON` と答えない。
+  - 確認ダイアログの層に覆われたボタンには `HTMAXBUTTON` と答えない。
   - `WindowStyle` は `None` のままにする。`None` と `WindowChrome` の組み合わせでも、`HTMAXBUTTON` と答えれば一覧が出る。
   - 最大化ボタンを持つ窓を足すときは、ボタンの `Style` を `MaximizeIconButton` にし、`OnSourceInitialized` で `SnapLayout.Attach` を呼ぶ。
+- 最小化・最大化・閉じるのボタン（`Themes/Theme.xaml` の `CaptionButton` と、その派生の `MaximizeIconButton`・`CloseIconButton`）は、ヘッダの上端・下端・右端まで押せる。
+  - ヘッダの上下と右には `Padding` を付けず、余白は題の側に付ける。
+  - 窓の縁の大きさを変える帯（`WindowChrome` の `ResizeBorderThickness`）と重なる所は、ボタンを優先する。ボタンのある右上の隅では、窓の大きさを変えられるのは外周の線（1px）の上だけになる。
 - 持ち出したタブの独立ウィンドウ（`Views/FloatingWindow.xaml`）と設定ウィンドウは、意図的に別 HWND にしてある。
 - OS のダイアログ（ファイルの選択など）を足すと、その窓は配信に映らない。
 

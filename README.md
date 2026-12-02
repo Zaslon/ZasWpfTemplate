@@ -58,12 +58,34 @@ OBS で画面を配信しながら使うことを前提に、確認ダイアロ�
 - 任意項目だけのファイルは、`.template.config/template.json` の `modifiers` で外す。
 - 任意項目を足すときは、`template.json` の `symbols`、`.template.config/dotnetcli.host.json` の引数名、`Directory.Build.props` の定義、`scripts/verify-template.ps1` の組み合わせの 4 か所に足す。
 - 生成したアプリの README は `.template.config/app/README.md` から作る。
-- 直したら `scripts/verify-template.ps1` を実行する。組み合わせごとにアプリを生成し、条件の記法の消し残しを調べ、テストを通す。テンプレートは一時フォルダのハイブに入れるので、入れてあるテンプレートには触れない。
 
-  ```
-  powershell -File scripts\verify-template.ps1
-  ```
+### ビルドとテスト
 
+.NET 8 SDK が要る。コマンドはリポジトリのフォルダで実行する。
+
+1. 任意項目をすべて入れた形でビルドし、単体テストを通す。
+
+   ```
+   dotnet build ZasWpfTemplate.sln
+   dotnet test ZasWpfTemplate.sln
+   ```
+
+2. 起動して画面を確かめる。設定は `%APPDATA%\ZasWpfTemplate\` に書かれる。
+
+   ```
+   dotnet run --project ZasWpfTemplate.csproj
+   ```
+
+3. テンプレートから生成したアプリを確かめる。
+
+   ```
+   powershell -File scripts\verify-template.ps1
+   ```
+
+   任意項目の組み合わせごとにアプリを生成し、条件の記法の消し残しを調べ、テストを通す。すべて通ると、最後に `OK: Minimal, WithMemo` と出る。
+   テンプレートと生成したアプリは `%TEMP%\zaswpf-verify\` に置くので、入れてあるテンプレートには触れない。このフォルダは、実行するたびに消して作り直す。
+
+手順 1 と 2 のビルドは、`version.patch.txt` のパッチ番号を進める。進めたくないときは、`dotnet build` と `dotnet test` に `-p:BumpVersion=false` を付ける。`dotnet run` には `--no-build` を付ける。番号の決まりは [開発者向けの「版」](docs/development.md#版) にある。
 
 ## 設定と記録
 
