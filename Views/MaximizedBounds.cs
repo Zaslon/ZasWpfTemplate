@@ -7,10 +7,13 @@ namespace ZasWpfTemplate.Views;
 /// 最大化した窓を、行き先のモニタの作業領域にちょうど合わせる。
 /// WindowStyle="None" で大きさを変えられる窓を、Windows はモニタ全体より枠の太さだけ四方に大きく最大化する。
 /// 標準の窓なら枠が画面の外に隠れるだけだが、WindowChrome は枠の所まで中身を描かせるので、中身の端が欠け、下端はタスクバーに隠れる。
+/// 最大化中は、窓の縁の大きさを変える帯も中身として扱う。
 /// </summary>
 public static class MaximizedBounds
 {
     private const int WM_WINDOWPOSCHANGING = 0x0046;
+    private const int WM_NCHITTEST = 0x0084;
+    private const int HTCLIENT = 1;
     private const uint SWP_NOSIZE = 0x1;
     private const uint SWP_NOMOVE = 0x2;
     private const uint MONITOR_DEFAULTTONEAREST = 2;
@@ -21,7 +24,14 @@ public static class MaximizedBounds
     // それより大きい別のモニタでは Windows が差を足し直すため、作業領域を答えてもはみ出す。
     private static IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg != WM_WINDOWPOSCHANGING || !IsZoomed(hwnd)) return IntPtr.Zero;
+        if (msg is not (WM_WINDOWPOSCHANGING or WM_NCHITTEST) || !IsZoomed(hwnd)) return IntPtr.Zero;
+
+        // WindowChrome は最大化中も縁を大きさを変える帯と答え、画面の上端に当てたカーソルの入力がヘッダに届かない。
+        if (msg == WM_NCHITTEST)
+        {
+            handled = true;
+            return HTCLIENT;
+        }
 
         var pos = Marshal.PtrToStructure<WINDOWPOS>(lParam);
         if ((pos.flags & (SWP_NOSIZE | SWP_NOMOVE)) != 0) return IntPtr.Zero;

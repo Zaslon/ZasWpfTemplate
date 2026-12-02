@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -25,9 +27,25 @@ public class DragGripTests
         var intents = new List<IntentKind>();
         window.AddIntentHandler((_, e) => intents.Add(e.Kind));
         window.Show();
+        SetLeftButton(pressed: false);
         try { body(grip, intents); }
         finally { window.Close(); }
     });
+
+    // WPF は左ボタンの状態を、スレッドごとのキー状態から読む。テスト中に利用者がボタンを押していると、
+    // 掴んだ時点で PointerMoved が混ざる。変わるのはこのスレッドの状態だけで、利用者の操作には影響しない。
+    private static void SetLeftButton(bool pressed)
+    {
+        var keys = new byte[256];
+        if (pressed) keys[VK_LBUTTON] = 0x80;
+        if (!SetKeyboardState(keys)) throw new Win32Exception(Marshal.GetLastWin32Error());
+    }
+
+    private const int VK_LBUTTON = 0x01;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetKeyboardState(byte[] state);
 
     private static void SetGrip(bool area, FrameworkElement element, bool value)
     {
@@ -37,6 +55,9 @@ public class DragGripTests
 
     private static void Press(UIElement element, RoutedEvent routed)
         => element.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = routed });
+
+    private static void Move(UIElement element)
+        => element.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = UIElement.MouseMoveEvent });
 
     private static IntentKind Pressed(bool area) => area ? IntentKind.AreaGripPressed : IntentKind.TabGripPressed;
 
@@ -58,6 +79,28 @@ public class DragGripTests
         grip.ReleaseMouseCapture();
 
         Assert.Equal(new[] { Pressed(area), IntentKind.PointerCaptureLost }, intents);
+    });
+
+    [Theory, MemberData(nameof(Grips))]
+    public void Move_IsReportedOnlyWhileGrippedWithTheButtonDown(bool area) => Run(area, (grip, intents) =>
+    {
+        SetLeftButton(pressed: true);
+        // 窓のどこかがマウスを掴んでいないと、WPF は左ボタンを常に離した状態と答える。
+        Mouse.Capture(Window.GetWindow(grip));
+        Assert.Equal(MouseButtonState.Pressed, Mouse.LeftButton);
+        Move(grip);
+        Assert.Empty(intents);
+
+        Press(grip, UIElement.MouseLeftButtonDownEvent);
+        // 掴んだ時点でも WPF が移動を知らせてくることがある。確かめたいのは、この後の移動が届くこと。
+        intents.Clear();
+        Move(grip);
+        Assert.Equal(new[] { IntentKind.PointerMoved }, intents);
+
+        intents.Clear();
+        SetLeftButton(pressed: false);
+        Move(grip);
+        Assert.Empty(intents);
     });
 
     [Theory, MemberData(nameof(Grips))]

@@ -10,7 +10,7 @@ using ZasWpfTemplate.Views;
 
 namespace ZasWpfTemplate.Tests;
 
-/// <summary>前回最大化して閉じた本体を、App.OnStartup と同じ順（Show より前に最大化）で開く。一瞬画面に出る。</summary>
+/// <summary>前回最大化して閉じた本体を、App.OnStartup と同じ順（Show より前に最大化）で開く。</summary>
 public class StartMaximizedTests
 {
     [Fact]

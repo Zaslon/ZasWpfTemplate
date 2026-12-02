@@ -14,6 +14,8 @@ dotnet test ZasWpfTemplate.sln
 
 - WPF の要素が要るテストは STA スレッドで走らせる（`Tests/Sta.cs`）。
 - `App.xaml` のリソースが要るテスト（画面の組み立て）は、App を持つ専用のスレッドで走らせる（`Tests/AppThread.cs`）。
+  このスレッドで開く `FramelessWindow` の窓は、Windows 上は表示中のまま画面に描かれず、最前面にもならない（`Tests/HiddenWindow.cs`）。画面を写し取って画素を調べるテストには使えない。
+- 本物の起動処理（`App.OnStartup`）は `Tests/AppStartupTests.cs` だけが走らせる。
 - 殻の振る舞いは、見本の画面ではなくテスト用の画面（`Tests/TestScreens.cs` の `ProbeA` など）で確かめる。見本の画面を消しても、これらのテストは残る。
 - 利用者の `%APPDATA%\ZasWpfTemplate`（`settings.json`・`error.log`）には触れない。テストは起動時に置き場（`Services/AppDataDir.cs`）を一時フォルダへ向け直す。
   **`%APPDATA%` の下に新しいファイルを置くときは、必ず `AppDataDir` を通してパスを作ること**。直に組むと、テストが利用者の実データを読み書きする。
@@ -91,6 +93,8 @@ OBS の［ウィンドウキャプチャ］は対象ウィンドウの HWND だ�
   - 最大化ボタンを持つ窓を足すときは、ボタンの `Style` を `MaximizeIconButton` にし、`OnSourceInitialized` で `SnapLayout.Attach` を呼ぶ。
 - 最大化した窓は、`Views/MaximizedBounds.cs` がモニタの作業領域に合わせる。標準の枠が無い窓を、Windows はモニタ全体より枠の太さだけ大きく最大化し、中身の端が欠けるため。
   - `ResizeMode` が `CanResize` の窓を足すときは、最大化ボタンが無くても `OnSourceInitialized` で `MaximizedBounds.Attach` を呼ぶ。Win+↑ や画面の上端へのドラッグで最大化できるため。
+  - 最大化中は `WM_NCHITTEST` に `HTCLIENT` と答え、窓の縁の大きさを変える帯を働かせない。画面の上端でもヘッダを掴めるようにするため。`SnapLayout.Attach` は `MaximizedBounds.Attach` の後に呼ぶ。逆にすると最大化中にスナップレイアウトが出ない。
+- ヘッダのダブルクリックは最大化と元に戻すを切り替え、最大化中のドラッグは窓を元の大きさに戻して動かす（`Views/HostWindow.cs`）。最大化ボタンの無い設定ウィンドウでは、ドラッグだけが働く。
 - 窓の外周の線（1px）は `Themes/Theme.xaml` の `FramelessWindow` が引き、最大化中は消す。標準の枠を消した窓を足すときは、この `Style` を付ける。
 - 最小化・最大化・閉じるのボタン（`Themes/Theme.xaml` の `CaptionButton` と、その派生の `MaximizeIconButton`・`CloseIconButton`）は、ヘッダの上端・下端・右端まで押せる。
   - ヘッダの上下と右には `Padding` を付けず、余白は題の側に付ける。

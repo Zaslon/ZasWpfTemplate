@@ -10,7 +10,7 @@ namespace ZasWpfTemplate.Tests;
 
 /// <summary>
 /// 最大化した窓が作業領域にちょうど収まること。大きさは Windows と WindowChrome と WPF の 3 者で決まるので、
-/// 本物の窓をつないであるモニタごとに最大化して測る（一瞬画面に出る）。
+/// 本物の窓をつないであるモニタごとに最大化して測る。
 /// </summary>
 public class MaximizedBoundsTests
 {
@@ -32,7 +32,6 @@ public class MaximizedBoundsTests
                 nameof(FloatingWindow) => new FloatingWindow(new DockFloat(new DockLeaf(99), new Rect(100, 100, 500, 400))),
                 _ => new SettingsWindow(new SettingsViewModel(services.Settings)),
             };
-            window.ShowActivated = false;
             window.ShowInTaskbar = false;
             window.WindowStartupLocation = WindowStartupLocation.Manual;
             try
@@ -56,10 +55,16 @@ public class MaximizedBoundsTests
                 Assert.Equal(0, work.Right - bottomRight.X, 0.01);
                 Assert.Equal(0, work.Bottom - bottomRight.Y, 0.01);
 
+                // 画面の上端でもヘッダを掴め、最大化ボタンの上ではスナップレイアウトが出る。
+                Assert.Equal(HTCLIENT, HitTest(hwnd, new Point((work.Left + work.Right) / 2, work.Top)));
+                if (window.FindName("MaximizeRestoreButton") is FrameworkElement button)
+                    Assert.Equal(HTMAXBUTTON, HitTest(hwnd, button.PointToScreen(new Point(button.ActualWidth / 2, button.ActualHeight / 2))));
+
                 window.WindowState = WindowState.Normal;
                 GetWindowRect(hwnd, out var restored);
                 Assert.Equal(normal, restored);
                 Assert.Equal(new Thickness(1), window.BorderThickness);
+                Assert.Equal(HTTOP, HitTest(hwnd, new Point((restored.Left + restored.Right) / 2, restored.Top)));
             }
             finally
             {
@@ -82,6 +87,13 @@ public class MaximizedBoundsTests
         return areas;
     }
 
+    private static int HitTest(IntPtr hwnd, Point screen)
+        => (int)SendMessageW(hwnd, WM_NCHITTEST, IntPtr.Zero, ((int)screen.Y << 16) | ((int)screen.X & 0xFFFF));
+
+    private const int WM_NCHITTEST = 0x0084;
+    private const int HTCLIENT = 1;
+    private const int HTMAXBUTTON = 9;
+    private const int HTTOP = 12;
     private const uint SWP_NOSIZE = 0x1;
     private const uint SWP_NOZORDER = 0x4;
     private const uint SWP_NOACTIVATE = 0x10;
@@ -104,6 +116,9 @@ public class MaximizedBoundsTests
 
     [DllImport("user32.dll")]
     private static extern bool GetMonitorInfoW(IntPtr monitor, ref MONITORINFO info);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessageW(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);
 
     [DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);

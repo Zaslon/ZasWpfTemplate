@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -73,8 +74,27 @@ public abstract class HostWindow : Window, IUiHost
             ToggleMaximizeRestore();
             return;
         }
-        // 最大化中に掴んだ場合、WPF が自動で解除してカーソル位置に応じた大きさへ戻す。
+        if (WindowState == WindowState.Maximized && !RestoreUnderDraggingCursor(e.GetPosition(this))) return;
         DragMove();
+    }
+
+    /// <summary>最大化中に掴んだ窓を、動かし始めたところで元の大きさに戻し、カーソルの下へ置く。
+    /// 動かさずに離したら何もせず false。</summary>
+    // 最大化した窓をドラッグで戻すのは Windows の仕事だが、標準の枠（WS_CAPTION）の無い窓には働かない。
+    private bool RestoreUnderDraggingCursor(Point grip)
+    {
+        var start = PointToScreen(grip);
+        // 押しただけで戻すと、ダブルクリックの 1 度目で戻り、2 度目でまた最大化してしまう。
+        if (!DragDetect(new WindowInteropHelper(this).Handle, new POINT { X = (int)start.X, Y = (int)start.Y })) return false;
+
+        GetCursorPos(out var now);
+        var cursor = PresentationSource.FromVisual(this)!.CompositionTarget!.TransformFromDevice.Transform(new Point(now.X, now.Y));
+        // 最大化中に入れた Left・Top は元に戻したときの位置になる。戻してから入れると、前の位置に一瞬出る。
+        Left = cursor.X - RestoreBounds.Width * grip.X / ActualWidth;
+        Top = cursor.Y - grip.Y;
+        WindowState = WindowState.Normal;
+        // 戻している間にボタンが離されていると、DragMove が例外を投げる。
+        return Mouse.LeftButton == MouseButtonState.Pressed;
     }
 
     protected void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -111,9 +131,10 @@ public abstract class HostWindow : Window, IUiHost
     {
         base.OnSourceInitialized(e);
         var source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
-        if (MaximizeButton is { } button) SnapLayout.Attach(source, button);
         // 最大化ボタンの無い窓も、Win+↑ や画面の上端へのドラッグで最大化できる。
         MaximizedBounds.Attach(source);
+        // 後から足した手続きほど先に呼ばれる。MaximizedBounds は最大化中の WM_NCHITTEST にすべて答えるので、SnapLayout を後に足す。
+        if (MaximizeButton is { } button) SnapLayout.Attach(source, button);
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -129,4 +150,19 @@ public abstract class HostWindow : Window, IUiHost
         }
         base.OnClosing(e);
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DragDetect(IntPtr hwnd, POINT point);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCursorPos(out POINT point);
 }
