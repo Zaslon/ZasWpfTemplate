@@ -1,6 +1,5 @@
 using System.Windows;
 using ZasWpfTemplate.Root;
-using ZasWpfTemplate.ViewModels;
 
 namespace ZasWpfTemplate.Tests;
 
@@ -18,7 +17,6 @@ internal sealed class StubHost : IUiHost
 
     public Guid HostId { get; }
     public HostRole Role { get; }
-    public DockNode? DockRoot => null;
     public Rect BoundsDip { get; }
     public bool IsActiveHost { get; }
     public int LeafId { get; }

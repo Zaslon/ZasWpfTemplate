@@ -10,8 +10,7 @@ public sealed record DisplayOption(string Label, object? Value);
 
 /// <summary>
 /// 表示の設定。設定ウィンドウの「表示」タブに出し、UI 倍率・文字の大きさ・書体・密度を選んだ時点で反映する
-/// （ZasDesignSystem rules.md「表示の設定を備える」）。設定ウィンドウの他のタブは［適用］で反映するので、
-/// 反映の仕方はタブ単位で分け、同じタブに混ぜない。
+/// （ZasDesignSystem rules.md「表示の設定を備える」）。
 /// 値を変えると <see cref="Changed"/> を上げ、書き戻しと反映は AppMediator が行う。
 /// </summary>
 public sealed class DisplaySettingsViewModel : ViewModelBase
