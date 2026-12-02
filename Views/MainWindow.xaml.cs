@@ -38,15 +38,18 @@ public partial class MainWindow : Window, IUiHost
         PreviewMouseWheel += OnPreviewMouseWheel;
         StateChanged += (_, _) =>
         {
-            UpdateMaximizeRestoreIcon();
-            this.RaiseIntent(IntentKind.WindowStateChanged, WindowState);
+            ApplyWindowState();
             RaiseBounds();
         };
         // メニューバーの［終了］は × と違って窓の大きさを渡さないので、大きさは変わるたびに控えさせておく。
         SizeChanged += (_, _) => RaiseBounds();
         // 独立ウィンドウは本体を Owner に持つので、本体に HWND ができてから開かせる。
-        Loaded += (_, _) => this.RaiseIntent(IntentKind.WindowActivated);
-        UpdateMaximizeRestoreIcon();
+        Loaded += (_, _) =>
+        {
+            this.RaiseIntent(IntentKind.WindowActivated);
+            // 起動時の復元は Show より前に最大化するので、StateChanged が来ない。
+            ApplyWindowState();
+        };
 
         // 一覧（DropDown / MenuButton）は窓の最上段の AdornerDecorator に描かれ、中身の木（Root）の外にある。
         // そこから上がる Intent も拾えるよう、受け口は窓そのものにする。
@@ -248,6 +251,12 @@ public partial class MainWindow : Window, IUiHost
     private void ToggleMaximizeRestore()
     {
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    }
+
+    private void ApplyWindowState()
+    {
+        UpdateMaximizeRestoreIcon();
+        this.RaiseIntent(IntentKind.WindowStateChanged, WindowState);
     }
 
     private void UpdateMaximizeRestoreIcon()
