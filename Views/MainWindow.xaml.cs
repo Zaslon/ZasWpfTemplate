@@ -261,7 +261,9 @@ public partial class MainWindow : Window, IUiHost
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        SnapLayout.Attach(HwndSource.FromHwnd(new WindowInteropHelper(this).Handle), MaximizeRestoreButton);
+        var source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+        SnapLayout.Attach(source, MaximizeRestoreButton);
+        MaximizedBounds.Attach(source);
     }
 
     protected override void OnClosing(CancelEventArgs e)

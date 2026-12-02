@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using ZasWpfTemplate.Root;
 using ZasWpfTemplate.ViewModels;
 
@@ -102,6 +103,13 @@ public partial class SettingsWindow : Window, IUiHost
     {
         CommitFocusedInput();
         this.RaiseIntent(IntentKind.WindowCloseRequested);
+    }
+
+    // 最大化ボタンは無いが、Win+↑ や画面の上端へのドラッグで最大化できる。
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        MaximizedBounds.Attach(HwndSource.FromHwnd(new WindowInteropHelper(this).Handle));
     }
 
     protected override void OnClosing(CancelEventArgs e)
